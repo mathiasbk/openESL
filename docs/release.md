@@ -31,6 +31,7 @@ AP (if the AP firmware changed):
 - [ ] OTA to a real AP (esl-client ota ... --wait); GET /api/ota says confirmed
 - [ ] The dashboard loads, tags check in, sending text to a tag works
 - [ ] An S3 with Bluetooth (gicisky in its protocols): with BLE scanning and one Gicisky tag being sent to, GET /api/tags stays fast, an 802.15.4 tag still gets an image, a C6 over WiFi keeps its sync times, and the internal heap after BLE start is logged
+- [ ] Linux AP with `--ble hci0` (Fedora test PC, C6 on USB): a Gicisky 2.9" BWRY is added and drawn from the dashboard, a restart does not send it again; the same with bluetoothd stopped (the program turns the adapter on); `systemctl restart bluetooth` while it runs and the tag is still heard after the next round; a USB dongle with extended scan (Bluetooth 5) still reports tags; 802.15.4 tags keep working during a BLE transfer
 Tags (for each model whose firmware changed: 2.9" and 1.54"):
 - [ ] OTA to one tag of the model (see Rollout); its start screen shows the new version
 - [ ] The tag shows its screen as the dashboard does and checks in for at least 10 polls

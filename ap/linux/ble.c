@@ -15,7 +15,10 @@
  *
  * The raw HCI socket needs CAP_NET_RAW (root, or setcap cap_net_raw,cap_net_admin+eip). It
  * shares the adapter with bluetoothd: both can scan, but a desktop that scans itself may
- * change the scan parameters under it. */
+ * change the scan parameters under it. Without bluetoothd the kernel leaves a new adapter
+ * powered off, so this file brings it up (CAP_NET_ADMIN). Between rounds the scan is set
+ * again, and a lost adapter (unplugged, reset, powered off) is opened again, so the scan
+ * comes back without a restart. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -25,6 +28,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include "ap.h"
@@ -51,6 +55,26 @@ struct bt_sockaddr_hci {
     sa_family_t hci_family;
     unsigned short hci_dev;
     unsigned short hci_channel;
+};
+
+/* HCIGETDEVINFO / HCIDEVUP (ioctls on an HCI socket) and struct hci_dev_info */
+#define HCIDEVUP          _IOW('H', 201, int)
+#define HCIGETDEVINFO     _IOR('H', 211, int)
+#define HCI_UP_FLAG       (1u << 0)
+#ifndef ERFKILL
+#define ERFKILL           132
+#endif
+
+struct bt_hci_dev_info {
+    uint16_t dev_id;
+    char name[8];
+    uint8_t bdaddr[6];
+    uint32_t flags;
+    uint8_t type;
+    uint8_t features[8];
+    uint32_t pkt_type, link_policy, link_mode;
+    uint16_t acl_mtu, acl_pkts, sco_mtu, sco_pkts;
+    uint32_t stats[10];
 };
 
 struct bt_hci_filter {
@@ -125,7 +149,10 @@ typedef struct {
 static struct {
     int hci;                  /* the raw HCI socket, -1 = none */
     int dev;
+    uint8_t addr[6];          /* the adapter's own address, which the ATT socket binds to */
     bool scanning;
+    bool lost;                /* the adapter is gone or down: logged once, opened again each round */
+    bool scan_warned;
     unsigned round_ms;
     bool auto_add;
     char push_file[300];
@@ -272,8 +299,12 @@ static int att_recv(att_t *a, uint8_t *pdu, size_t cap, int64_t deadline_us)
  * it, or 0 on no answer or a broken link */
 static int att_request(att_t *a, const uint8_t *req, size_t n, uint8_t *rsp, size_t cap, uint8_t want)
 {
-    if (a->att < 0 || write(a->att, req, n) != (ssize_t)n)
+    if (a->att < 0)
         return 0;
+    if (write(a->att, req, n) != (ssize_t)n) {
+        ap_log("ble: %012llX: ATT write (%zu bytes): %s", (unsigned long long)a->cur_mac, n, strerror(errno));
+        return 0;
+    }
     int64_t deadline = ap_clock_us() + BLE_REQ_TIMEOUT_MS * 1000LL;
     for (;;) {
         int r = att_recv(a, rsp, cap, deadline);
@@ -418,7 +449,82 @@ static void att_reset(att_t *a, int fd, uint64_t mac)
     a->cur_mac = mac;
 }
 
-/* ---- the scan, on a raw HCI socket ---- */
+/* ---- the adapter, on a raw HCI socket ---- */
+
+static void hci_close(void)
+{
+    if (lb.hci >= 0)
+        close(lb.hci);
+    lb.hci = -1;
+    lb.scanning = false;
+}
+
+/* Opens hciN, powered on if it was off (bluetoothd not running, or it turned it off), with
+ * the event filter; 0, or errno with *why naming the step */
+static int hci_open(int dev, const char **why)
+{
+    int fd = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
+    if (fd < 0) {
+        *why = "socket";
+        return errno;
+    }
+    struct bt_hci_dev_info di = {.dev_id = (uint16_t)dev};
+    if (ioctl(fd, HCIGETDEVINFO, &di) != 0) {
+        int e = errno;
+        close(fd);
+        *why = e == ENODEV ? "no such adapter" : "adapter info";
+        return e;
+    }
+    if (!(di.flags & HCI_UP_FLAG)) {
+        if (ioctl(fd, HCIDEVUP, dev) != 0 && errno != EALREADY) {
+            int e = errno;
+            close(fd);
+            *why = e == ERFKILL ? "powered off, and blocked by rfkill (rfkill unblock bluetooth)"
+                                : "powered off, and it would not come up";
+            return e;
+        }
+        ap_log("ble: hci%d was powered off: turned it on", dev);
+        di = (struct bt_hci_dev_info){.dev_id = (uint16_t)dev};
+        if (ioctl(fd, HCIGETDEVINFO, &di) != 0) {
+            int e = errno;
+            close(fd);
+            *why = "adapter info";
+            return e;
+        }
+    }
+    struct bt_sockaddr_hci a = {AF_BLUETOOTH, (unsigned short)dev, HCI_CHANNEL_RAW};
+    if (bind(fd, (struct sockaddr *)&a, sizeof(a)) != 0) {
+        int e = errno;
+        close(fd);
+        *why = "bind";
+        return e;
+    }
+    struct bt_hci_filter f = {0};
+    f.type_mask = 1u << HCI_EVENT_PKT;
+    f.event_mask[EVT_CMD_COMPLETE >> 5] |= 1u << (EVT_CMD_COMPLETE & 31);
+    f.event_mask[EVT_CMD_STATUS >> 5] |= 1u << (EVT_CMD_STATUS & 31);
+    f.event_mask[EVT_LE_META >> 5] |= 1u << (EVT_LE_META & 31);
+    if (setsockopt(fd, SOL_HCI, HCI_FILTER, &f, sizeof(f)) != 0) {
+        int e = errno;
+        close(fd);
+        *why = "the event filter";
+        return e;
+    }
+    memcpy(lb.addr, di.bdaddr, 6);
+    lb.hci = fd;
+    lb.scanning = false;
+    return 0;
+}
+
+static void hci_lost(const char *what, int e)
+{
+    if (!lb.lost)
+        ap_log("ble: hci%d: %s: %s; trying again every round", lb.dev, what, strerror(e));
+    lb.lost = true;
+    hci_close();
+}
+
+/* ---- the scan ---- */
 
 static bool hci_cmd(uint16_t op, const uint8_t *params, uint8_t n)
 {
@@ -427,8 +533,12 @@ static bool hci_cmd(uint16_t op, const uint8_t *params, uint8_t n)
     put16(b + 1, op);
     b[3] = n;
     memcpy(b + 4, params, n);
-    if (lb.hci < 0 || write(lb.hci, b, 4u + n) != 4 + n)
+    if (lb.hci < 0)
         return false;
+    if (write(lb.hci, b, 4u + n) != 4 + n) {
+        hci_lost("command", errno); /* unplugged (ENODEV) or powered off (ENETDOWN) */
+        return false;
+    }
     /* its Command Complete (or Status), with the reports that come meanwhile dropped */
     int64_t deadline = ap_clock_us() + 1000000;
     for (;;) {
@@ -461,10 +571,14 @@ static void scan_set(bool on)
             ap_debug("ble: the adapter refused the scan parameters (it keeps its own)");
     }
     uint8_t en[2] = {on ? 1 : 0, 0x00};
-    if (hci_cmd(OP_LE_SCAN_ENABLE, en, 2) || !on)
+    if (hci_cmd(OP_LE_SCAN_ENABLE, en, 2) || !on) {
         lb.scanning = on;
-    else
-        ap_log("ble: the adapter did not start scanning");
+        if (on)
+            lb.scan_warned = false;
+    } else if (!lb.scan_warned && lb.hci >= 0) {
+        lb.scan_warned = true;
+        ap_log("ble: the adapter did not start scanning; trying again every round");
+    }
 }
 
 /* An LE advertising report event: each Gicisky tag in it to the push table */
@@ -507,6 +621,7 @@ static bool lb_connect(void *ctx, uint64_t mac)
         if (fd < 0)
             break;
         struct bt_sockaddr_l2 a = {.l2_family = AF_BLUETOOTH, .l2_cid = ATT_CID, .l2_bdaddr_type = BDADDR_LE_PUBLIC};
+        memcpy(a.l2_bdaddr, lb.addr, 6); /* out through --ble's adapter, not the kernel's pick */
         if (bind(fd, (struct sockaddr *)&a, sizeof(a)) != 0) {
             close(fd);
             break;
@@ -624,6 +739,17 @@ static void *ble_thread(void *arg)
     while (!*lb.stop) {
         uint64_t now = ap_now_ms();
         if (now >= next_round) {
+            /* the adapter back after an unplug, reset or power off, and the scan set again:
+             * someone else may have turned it off (a desktop's scan ending, bluetoothd) */
+            if (lb.hci < 0) {
+                const char *why = "";
+                if (hci_open(lb.dev, &why) == 0) {
+                    ap_log("ble: hci%d is back", lb.dev);
+                    lb.lost = false;
+                }
+            }
+            lb.scanning = false;
+            scan_set(true);
             esl_push_round(&lb.push, &ap.store, &ap.layouts, im, now, 1);
             push_save();
             next_round = ap_now_ms() + lb.round_ms;
@@ -634,6 +760,10 @@ static void *ble_thread(void *arg)
             ssize_t n = read(lb.hci, e, sizeof(e));
             if (n > 0 && e[0] == HCI_EVENT_PKT)
                 scan_event(e, (size_t)n, ap_now_ms());
+            else if (n < 0 && errno != EINTR && errno != EAGAIN)
+                hci_lost("read", errno);
+            else if (n == 0)
+                hci_lost("read", EPIPE);
         }
     }
     scan_set(false);
@@ -645,33 +775,20 @@ static void *ble_thread(void *arg)
 bool ble_start(const char *spec, const char *data_dir, const char *tag_mac, bool auto_add, unsigned round_ms,
                esl_image_t *im, volatile sig_atomic_t *stop)
 {
-    int dev = 0;
-    if (spec && *spec && sscanf(spec, "hci%d", &dev) != 1) {
+    unsigned dev = 0;
+    int end = 0;
+    if (spec && *spec && (sscanf(spec, "hci%u%n", &dev, &end) != 1 || spec[end] || dev > 0xFFFF)) {
         fprintf(stderr, "openesl-ap: --ble %s: an adapter such as hci0\n", spec);
         return false;
     }
-    lb.hci = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
-    struct bt_sockaddr_hci a = {AF_BLUETOOTH, (unsigned short)dev, HCI_CHANNEL_RAW};
-    if (lb.hci < 0 || bind(lb.hci, (struct sockaddr *)&a, sizeof(a)) != 0) {
-        fprintf(stderr, "openesl-ap: --ble hci%d: %s%s\n", dev, strerror(errno),
-                errno == EPERM || errno == EACCES ? " (needs root or cap_net_raw,cap_net_admin)" : "");
-        if (lb.hci >= 0)
-            close(lb.hci);
-        lb.hci = -1;
+    const char *why = "";
+    int e = hci_open((int)dev, &why);
+    if (e) {
+        fprintf(stderr, "openesl-ap: --ble hci%u: %s: %s%s\n", dev, why, strerror(e),
+                e == EPERM || e == EACCES ? " (needs root or cap_net_raw,cap_net_admin)" : "");
         return false;
     }
-    struct bt_hci_filter f = {0};
-    f.type_mask = 1u << HCI_EVENT_PKT;
-    f.event_mask[EVT_CMD_COMPLETE >> 5] |= 1u << (EVT_CMD_COMPLETE & 31);
-    f.event_mask[EVT_CMD_STATUS >> 5] |= 1u << (EVT_CMD_STATUS & 31);
-    f.event_mask[EVT_LE_META >> 5] |= 1u << (EVT_LE_META & 31);
-    if (setsockopt(lb.hci, SOL_HCI, HCI_FILTER, &f, sizeof(f)) != 0) {
-        fprintf(stderr, "openesl-ap: --ble hci%d: the event filter: %s\n", dev, strerror(errno));
-        close(lb.hci);
-        lb.hci = -1;
-        return false;
-    }
-    lb.dev = dev;
+    lb.dev = (int)dev;
     lb.auto_add = auto_add;
     lb.round_ms = round_ms ? round_ms : 5000;
     lb.stop = stop;
@@ -699,7 +816,7 @@ bool ble_start(const char *spec, const char *data_dir, const char *tag_mac, bool
         return false;
     }
     lb.running = true;
-    ap_log("ble: Bluetooth tags on hci%d (Gicisky 2.9\" BWRY)%s", dev, auto_add ? ", adding every one it hears" : "");
+    ap_log("ble: Bluetooth tags on hci%u (Gicisky 2.9\" BWRY)%s", dev, auto_add ? ", adding every one it hears" : "");
     return true;
 }
 
