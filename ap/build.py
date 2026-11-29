@@ -378,8 +378,10 @@ def main():
         jobs = [{"name": b["id"], "args": "--no-radio " + b["id"]} for b in boards]
         # each variant of one board (the recommended one first), so its code keeps building
         first = sorted(boards, key=lambda b: not b.get("recommended"))
-        for v in ("sniffer", "ble"):
-            jobs += [{"name": b["id"] + "-" + v, "args": "--%s %s" % (v, b["id"])}
+        names = sorted({v for b in boards for v in b["variants"]}, key=lambda v: (v not in ("sniffer", "ble"), v))
+        for v in names:
+            flag = "--" + v if v in ("sniffer", "ble") else "--no-radio --variant " + v
+            jobs += [{"name": b["id"] + "-" + v, "args": "%s %s" % (flag, b["id"])}
                      for b in [b for b in first if v in b["variants"]][:1]]
         jobs += [{"name": "%s-%s" % (r["project"], r["id"]), "args": "%s/%s" % (r["project"], r["id"])}
                  for r in load_radios(boards) + linux_radios()]

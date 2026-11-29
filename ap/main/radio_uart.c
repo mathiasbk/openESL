@@ -144,9 +144,13 @@ static void on_hello(const esl_coproc_hello_t *h)
     if (!link.up)
         ESP_LOGI(TAG, "radio %u.%u up on channel %u, PAN 0x%04X", h->fw >> 8, h->fw & 0xFF,
                  cfg.channel, cfg.pan);
-    if (!link.up && (cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2))
+    /* once, whenever a HELLO for our settings comes without it (an old radio echoes the flags) */
+    static bool warned_pan2;
+    if (!warned_pan2 && (cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2)) {
+        warned_pan2 = true;
         ESP_LOGW(TAG, "the radio's firmware has no second PAN: SoluM stock-firmware tags are not heard "
                       "until it is updated (Firmware page)");
+    }
     set_up(true);
 }
 

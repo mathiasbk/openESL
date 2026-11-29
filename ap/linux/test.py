@@ -270,6 +270,34 @@ def test_uart_solum_stock(binary, tmp):
         os.close(radio.slave)
 
 
+def test_uart_solum_stock_same_pan(binary, tmp):
+    """--pan equal to --solum-stock-pan on a C6: the C6 keeps its own long address on its first PAN, so
+    the gateway address still goes to it as the second PAN; network radios alone are refused"""
+    radio = FakeRadio()
+    data = os.path.join(tmp, "uart-stock-same")
+    log = open(os.path.join(tmp, "uart-stock-same.log"), "ab")
+    p = subprocess.Popen([binary, "--data", data, "--listen", f"127.0.0.1:{free_port()}", "--radio", "uart:" + radio.path,
+                          "--pan", "1234", "--solum-stock-pan", "1234", "--solum-stock-gw", "00:11:22:FF:FE:33:44:55",
+                          "--token", "t"], stdout=log, stderr=log)
+    try:
+        radio.pump(3)
+        c = radio.cfg_full
+        check(c is not None and len(c) >= 17 and c[6] & 0x02 and c[1:3] == b"\x34\x12" and c[7:9] == b"\x34\x12"
+              and c[9:17] == bytes([0x55, 0x44, 0x33, 0xFE, 0xFF, 0x22, 0x11, 0x00]),
+              "solum-stock: on the same PAN a C6 still gets the gateway address as its second PAN")
+    finally:
+        p.send_signal(signal.SIGTERM)
+        p.wait(timeout=10)
+        log.close()
+        os.close(radio.master)
+        os.close(radio.slave)
+    p = subprocess.run([binary, "--data", os.path.join(tmp, "stock-none"), "--listen", f"127.0.0.1:{free_port()}",
+                        "--radio", "none", "--netradio", f"127.0.0.1:{free_port()}", "--solum-stock-pan", "1234",
+                        "--pan", "1234"], capture_output=True, timeout=20)
+    check(p.returncode == 2 and b"network radios do not serve them" in p.stderr,
+          "solum-stock: with network radios alone it is refused at the start")
+
+
 # ---- network radios (esl_nlink.h) ----
 
 class FakeNetRadio:
@@ -801,6 +829,7 @@ def main():
 
         test_uart(binary, tmp)
         test_uart_solum_stock(binary, tmp)
+        test_uart_solum_stock_same_pan(binary, tmp)
         test_netradio(binary, tmp)
         test_netradio_only(binary, tmp)
         test_update(binary, tmp)

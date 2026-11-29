@@ -98,9 +98,13 @@ static void on_hello(const esl_coproc_hello_t *h)
     if (!co.up)
         ap_log("radio %u.%u up on channel %u, PAN 0x%04X, %d dBm", h->fw >> 8, h->fw & 0xFF, co.cfg.channel,
                co.cfg.pan, co.cfg.tx_power);
-    if (!co.up && (co.cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2))
+    /* once, whenever a HELLO for our settings comes without it (an old radio echoes the flags) */
+    static bool warned_pan2;
+    if (!warned_pan2 && (co.cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2)) {
+        warned_pan2 = true;
         ap_log("the radio's firmware has no second PAN: SoluM stock-firmware tags are not heard until it is "
                "updated (the radio's c6-usb image)");
+    }
     co.up = true;
 }
 
