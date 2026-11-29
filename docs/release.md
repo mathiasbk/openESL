@@ -31,6 +31,7 @@ AP (if the AP firmware changed):
 - [ ] OTA to a real AP (esl-client ota ... --wait); GET /api/ota says confirmed
 - [ ] The dashboard loads, tags check in, sending text to a tag works
 - [ ] An S3 with Bluetooth (gicisky in its protocols): with BLE scanning and one Gicisky tag being sent to, GET /api/tags stays fast, an 802.15.4 tag still gets an image, a C6 over WiFi keeps its sync times, and the internal heap after BLE start is logged
+- [ ] Linux AP with `--ble hci0` (Fedora test PC, C6 on USB): a Gicisky 2.9" BWRY is added and drawn from the dashboard, a restart does not send it again; the same with bluetoothd stopped (the program turns the adapter on); `systemctl restart bluetooth` while it runs and the tag is still heard after the next round; a USB dongle with extended scan (Bluetooth 5) still reports tags; 802.15.4 tags keep working during a BLE transfer
 Tags (for each model whose firmware changed: 2.9" and 1.54"):
 - [ ] OTA to one tag of the model (see Rollout); its start screen shows the new version
 - [ ] The tag shows its screen as the dashboard does and checks in for at least 10 polls
@@ -136,6 +137,8 @@ An ESP32-S3 AP (with a C6 on a cable or over WiFi) now has Bluetooth too: after 
 Never send the 802.15.4 image (`openesl-ap-esp32c6-<version>-ota.bin`) to a Bluetooth AP from 1.0.0 with esl-client or by hand: that version takes it and stops serving its Bluetooth tags until it is flashed again. Going back to 1.0.0 is a USB flash too, for the same reason.
 
 SoluM labels on their original firmware (experimental, not in the release images) are now served next to the labels flashed with OpenESL: the radio listens on SoluM's PAN as a second PAN. Build `python build.py --variant solum-stock <board>` for a C6, C5 or S3 + C6, or start the Linux AP with `--solum-stock-pan 1234`, and put the AP on channel 20. An AP built for these labels with 1.0.0 (`ESL_PAN_ID` 0x1234) keeps working as it is. An S3 + C6 needs the C6's radio firmware from 1.0.1 for this; otherwise the C6 needs no update, but taking it when the Firmware page offers it is safe: it listens on the second PAN only when the AP asks.
+
+The Linux AP can serve Gicisky Bluetooth tags too (experimental): start it with `--ble hci0` on a computer with Bluetooth; it needs `CAP_NET_RAW` and `CAP_NET_ADMIN` (docs/linux-ap.md, "Other tags"). Without `--ble` nothing changes.
 
 ### Upgrading from 0.11.0 to 1.0.0
 
