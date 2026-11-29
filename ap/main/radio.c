@@ -514,6 +514,7 @@ esp_err_t radio_start(esl_store_t *st, esl_layouts_t *ls, uint8_t channel, uint1
         uint8_t gw[8];
         solum_stock_gw_addr(gw);
         esl_solum_stock_init(&solum_stock, mem, gw, channel);
+        solum_stock_pan = CONFIG_ESL_SOLUM_STOCK_PAN_ID; /* before the task runs */
         solum_stock_ready = true;
     } else {
         ESP_LOGW(TAG, "solum-stock: no memory, the protocol is off");
@@ -530,18 +531,22 @@ esp_err_t radio_start(esl_store_t *st, esl_layouts_t *ls, uint8_t channel, uint1
 #endif
 #ifdef CONFIG_ESL_SOLUM_STOCK_TAGS
     if (solum_stock_ready && err == ESP_OK) {
-        solum_stock_pan = CONFIG_ESL_SOLUM_STOCK_PAN_ID;
-        if (solum_stock_pan == pan_id) {
-            /* the AP is on the stock tags' PAN: they answer to its own interface */
-            if (radio_link.set_extended_addr)
-                radio_link.set_extended_addr(&radio_link, solum_stock.gw);
-        } else if (!radio_link.add_pan || radio_link.add_pan(&radio_link, solum_stock_pan, solum_stock.gw) != 0) {
-            ESP_LOGW(TAG, "solum-stock: this radio has no second PAN, so stock tags (PAN 0x%04X) are "
-                          "heard only with the AP's PAN set to it", solum_stock_pan);
-            solum_stock_pan = pan_id;
-            if (radio_link.set_extended_addr)
-                radio_link.set_extended_addr(&radio_link, solum_stock.gw);
+        /* After the scan the tags send to the gateway's long address, so the radio has to answer
+           to it: as its own address when the AP is on their PAN (the C6/C5's own radio), else as a
+           second PAN. A C6 on the cable keeps its own long address on the first PAN, so it takes
+           the second one even on the same PAN. */
+        int perr = -1;
+        if (solum_stock_pan == pan_id && radio_link.set_extended_addr)
+            perr = radio_link.set_extended_addr(&radio_link, solum_stock.gw);
+        else if (radio_link.add_pan)
+            perr = radio_link.add_pan(&radio_link, solum_stock_pan, solum_stock.gw);
+        if (perr != 0) {
+            ESP_LOGW(TAG, "solum-stock: this radio cannot answer to the gateway address, so stock tags "
+                          "(PAN 0x%04X) are not served", solum_stock_pan);
+            solum_stock_ready = false;
         }
+    }
+    if (solum_stock_ready && err == ESP_OK) {
         ESP_LOGI(TAG, "solum-stock: on, PAN 0x%04X, gateway %02X%02X%02X%02X%02X%02X%02X%02X", solum_stock_pan, solum_stock.gw[7],
                  solum_stock.gw[6], solum_stock.gw[5], solum_stock.gw[4], solum_stock.gw[3], solum_stock.gw[2],
                  solum_stock.gw[1], solum_stock.gw[0]);

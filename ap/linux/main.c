@@ -111,7 +111,8 @@ static void usage(FILE *f)
             "  --pan HEX         PAN id (4553)\n"
             "  --solum-stock-pan HEX  also serve SoluM tags on their original firmware, on their PAN\n"
             "                    (1234 as they come), next to the openESL tags: the radio needs a second\n"
-            "                    PAN (a C6 on USB with radio firmware 1.0.1 or later), or --pan set to it.\n"
+            "                    PAN (a C6 on USB with radio firmware 1.0.1 or later); on an SPI modem,\n"
+            "                    --pan set to it, and then only those tags.\n"
             "                    Both kinds share the channel (off)\n"
             "  --solum-stock-gw MAC  the gateway address those tags were attached to (default: one made at\n"
             "                    the first start, kept in DIR/solum-stock-gw)\n"
@@ -602,16 +603,25 @@ int main(int argc, char **argv)
         }
         esl_solum_stock_init(&solum_stock, mem, gw, cs.channel);
         solum_stock_pan = (uint16_t)o.solum_stock_pan;
+        /* The tags address their frames to the gateway's long address after the scan, so the
+           radio has to answer to it: as a second PAN (a C6 on USB: on the same PAN too, as the
+           C6 keeps its own long address on the first), as its own address, or a modem that
+           takes every frame to its PAN (spi-modem) on the AP's PAN */
         int err = -1;
-        if (solum_stock_pan != ap.pan && ap.link.add_pan)
-            err = ap.link.add_pan(&ap.link, solum_stock_pan, gw);
+        bool modem = b == &radio_spimodem || b == &radio_sim;
+        if (!own)
+            err = -1; /* network radios answer from their own cache: no stock tags there */
         else if (solum_stock_pan == ap.pan && ap.link.set_extended_addr)
             err = ap.link.set_extended_addr(&ap.link, gw);
-        else if (solum_stock_pan == ap.pan)
-            err = 0; /* a radio that takes every frame to its PAN */
+        else if (ap.link.add_pan)
+            err = ap.link.add_pan(&ap.link, solum_stock_pan, gw);
+        else if (solum_stock_pan == ap.pan && modem)
+            err = 0;
         if (err) {
-            fprintf(stderr, "openesl-ap: --solum-stock-pan %04X: the radio %s has no second PAN; set --pan to it, or use "
-                            "a C6 on USB (--radio uart:...)\n", solum_stock_pan, ap.link.name);
+            fprintf(stderr, "openesl-ap: --solum-stock-pan %04X: the radio %s cannot hear those tags%s\n", solum_stock_pan,
+                    own ? ap.link.name : "none",
+                    !own ? " (network radios do not serve them; use a C6 on USB, --radio uart:...)"
+                         : modem ? "; set --pan to it" : "; use a C6 on USB (--radio uart:...)");
             return 2;
         }
         ap_log("solum-stock: on, PAN 0x%04X, gateway %02X%02X%02X%02X%02X%02X%02X%02X", solum_stock_pan, gw[7], gw[6],
