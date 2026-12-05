@@ -46,3 +46,5 @@ CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 # The controller keeps state for each activity it can run at once: the scan and one
 # connection (CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1), plus one spare, instead of 6
 CONFIG_BT_CTRL_BLE_MAX_ACT=3
+# TLS (HTTPS data sources) allocates its buffers in PSRAM, not in the internal RAM BLE needs
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
