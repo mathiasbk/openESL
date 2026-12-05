@@ -6,6 +6,7 @@
 #include "app.h"
 #include "esl_nlink.h"
 #include "esl_rhost.h"
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -69,7 +70,9 @@ typedef struct {
 static esl_store_t *store;
 static esl_layouts_t *layouts;
 static place_t places[RADIOS];
-static conn_t conns[CONNS];
+/* 13 KB of receive buffers: in PSRAM where the board allows it (CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY),
+   so the internal RAM is left for BLE next to it (docs/ble-tags.md) */
+static EXT_RAM_BSS_ATTR conn_t conns[CONNS];
 static esl_radio_link_t links[RADIOS];
 static esl_rowners_t owners;
 static unsigned max_tags;
