@@ -135,25 +135,38 @@ static bool load(esl_sched_t *s, unsigned i, esl_content_t *c)
            mac == s->e[i].mac;
 }
 
-/* A recurring entry that was due moves on to its next time; dropped if its blob is gone */
-static void move_on(esl_sched_t *s, unsigned i, uint32_t now)
+/* The blob of recurring entry i and its local time; false if it is gone or bad */
+static bool load_repeat(esl_sched_t *s, unsigned i, uint8_t *blob, size_t *len, uint32_t *local)
 {
-    uint8_t blob[ESL_SCHED_BLOB_MAX], repeat;
-    size_t len = sizeof(blob);
+    uint8_t repeat;
     uint64_t mac;
-    uint32_t at, local;
+    uint32_t at;
     esl_content_t c;
-    if (!s->ops.load(s->ops.ctx, i, blob, &len) || !decode(blob, len, &at, &mac, &c, &repeat, &local) ||
-        repeat == ESL_SCHED_ONCE || mac != s->e[i].mac) {
-        drop(s, i);
-        return;
-    }
-    at = next_time(s, s->e[i].at, repeat, local, now);
+    return s->ops.load(s->ops.ctx, i, blob, len) && decode(blob, *len, &at, &mac, &c, &repeat, local) &&
+           repeat != ESL_SCHED_ONCE && mac == s->e[i].mac;
+}
+
+/* Entry i (its blob loaded) gets a new time */
+static void set_at(esl_sched_t *s, unsigned i, uint8_t *blob, size_t len, uint32_t at)
+{
     for (int k = 0; k < 4; k++)
         blob[k] = (uint8_t)(at >> (8 * k));
     s->e[i].at = at;
     s->due_dirty = true;
     s->ops.save(s->ops.ctx, i, blob, len);
+}
+
+/* A recurring entry that was due moves on to its next time; dropped if its blob is gone */
+static void move_on(esl_sched_t *s, unsigned i, uint32_t now)
+{
+    uint8_t blob[ESL_SCHED_BLOB_MAX];
+    size_t len = sizeof(blob);
+    uint32_t local;
+    if (!load_repeat(s, i, blob, &len, &local)) {
+        drop(s, i);
+        return;
+    }
+    set_at(s, i, blob, len, next_time(s, s->e[i].at, s->e[i].repeat, local, now));
 }
 
 void esl_sched_init(esl_sched_t *s, esl_sched_entry_t *e, unsigned cap, const esl_sched_ops_t *ops)
@@ -307,6 +320,36 @@ unsigned esl_sched_remove(esl_sched_t *s, uint64_t mac, bool all)
             drop(s, i);
             n++;
         }
+    unlock(s);
+    return n;
+}
+
+unsigned esl_sched_retime(esl_sched_t *s, uint64_t now_ms)
+{
+    unsigned n = 0;
+    lock(s);
+    uint32_t now = now_locked(s, now_ms);
+    for (unsigned i = 0; i < s->cap; i++) {
+        esl_sched_entry_t *e = &s->e[i];
+        /* one that is already due moves on in esl_sched_tick, by the new offset as well */
+        if (!e->used || e->repeat == ESL_SCHED_ONCE || (now && e->at <= now))
+            continue;
+        uint8_t blob[ESL_SCHED_BLOB_MAX];
+        size_t len = sizeof(blob);
+        uint32_t local;
+        if (!load_repeat(s, i, blob, &len, &local))
+            continue; /* dropped when it is due */
+        /* the same local time in the new zone, within half a period of the old time */
+        uint32_t at = align(s, e->at, local, period(e->repeat));
+        if (at == e->at)
+            continue;
+        set_at(s, i, blob, len, at);
+        n++;
+    }
+    /* two series of a tag that now fall on the same time are one: the first one is kept */
+    for (unsigned i = 0; n && i < s->cap; i++)
+        if (s->e[i].used && s->e[i].repeat != ESL_SCHED_ONCE && find(s, s->e[i].mac, s->e[i].at, s->e[i].repeat) != (int)i)
+            drop(s, i);
     unlock(s);
     return n;
 }

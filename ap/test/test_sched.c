@@ -457,6 +457,113 @@ static void test_repeat(void)
     CHECK_INT(slot_at(4, ESL_SCHED_DAILY), T0 + 11 * DAY);
 }
 
+/* A change of time zone (#464): a zone of +1 h until PUT /api/config sets another one */
+static int32_t zone_offset = 3600;
+static int32_t zone_offset_at(void *ctx, uint32_t t)
+{
+    (void)ctx;
+    (void)t;
+    return zone_offset;
+}
+static const esl_sched_ops_t zone_ops = {NULL, NULL, NULL, blob_save, blob_load, blob_erase, zone_offset_at};
+
+static void zone_set(void *ctx, const char *ntp, const char *tz)
+{
+    esl_clock_cfg_t *c = ctx;
+    (void)ntp;
+    if (!tz)
+        return;
+    snprintf(c->tz, sizeof(c->tz), "%s", tz);
+    zone_offset = strcmp(tz, "UTC0") == 0 ? 0 : strcmp(tz, "EST5") == 0 ? -5 * 3600 : strcmp(tz, "AEDT-11") == 0 ? 11 * 3600 : 3600;
+}
+
+static void test_repeat_tz(void)
+{
+    static esl_clock_cfg_t clock = {"", "CET-1", "", &clock, zone_set, NULL, ""};
+    esl_content_t a, o;
+    price("A", &a);
+    price("O", &o);
+    reset();
+    zone_offset = 3600;
+    esl_sched_init(&sched, entries, CAP, &zone_ops);
+    esl_sched_set_time(&sched, T0, 0, ESL_TIME_NTP);
+    api.clock = &clock;
+
+    /* weekly at 13:00 local (12:00 UTC at +1 h), a daily one at 08:00 local (07:00 UTC) and a
+       one-off entry; the weekly one runs once */
+    uint32_t at = T0 + WEEK;
+    CHECK_INT(esl_sched_add_repeat(&sched, 1, &at, ESL_SCHED_WEEKLY, T0, &a), ESL_SCHED_OK);
+    at = T0 + DAY - 5 * 3600;
+    CHECK_INT(esl_sched_add_repeat(&sched, 2, &at, ESL_SCHED_DAILY, T0, &a), ESL_SCHED_OK);
+    CHECK_INT(esl_sched_add(&sched, 1, T0 + 2 * DAY, &o), ESL_SCHED_OK);
+
+    /* to UTC: 13:00 and 08:00 local are an hour later in UTC; the one-off entry stays */
+    CHECK_INT(req("PUT", "/api/config", "{\"tz\":\"UTC0\"}", AT(T0 + 60)), 200);
+    CHECK_INT(slot_at(1, ESL_SCHED_WEEKLY), T0 + WEEK + 3600);
+    CHECK_INT(slot_at(2, ESL_SCHED_DAILY), T0 + DAY - 4 * 3600);
+    CHECK_INT(slot_at(1, ESL_SCHED_ONCE), T0 + 2 * DAY);
+    CHECK_INT(req("GET", "/api/schedule", NULL, AT(T0 + 60)), 200);
+    char want[64];
+    snprintf(want, sizeof(want), "\"at\":%u,\"repeat\":\"weekly\"", T0 + WEEK + 3600);
+    CHECK(HAS(resp, want));
+    /* and it runs then, and a week on at the same local time (before it: the daily one and the
+       one-off entry) */
+    CHECK_INT(esl_sched_tick(&sched, &st, AT(T0 + WEEK)), 2);
+    CHECK(shows(1, "O"));
+    CHECK_INT(esl_sched_tick(&sched, &st, AT(T0 + WEEK + 3600)), 1);
+    CHECK_INT(slot_at(1, ESL_SCHED_WEEKLY), T0 + 2 * WEEK + 3600);
+    /* the same zone again moves nothing */
+    unsigned before = (unsigned)saves;
+    CHECK_INT(esl_sched_retime(&sched, AT(T0 + WEEK + 3600)), 0);
+    CHECK_INT(saves, before);
+
+    /* west to -5 h: the daily entry's 08:00 local is 13:00 UTC */
+    reset();
+    zone_offset = 0;
+    esl_sched_init(&sched, entries, CAP, &zone_ops);
+    esl_sched_set_time(&sched, T0, 0, ESL_TIME_NTP);
+    at = T0 + DAY - 4 * 3600; /* 08:00 tomorrow */
+    CHECK_INT(esl_sched_add_repeat(&sched, 2, &at, ESL_SCHED_DAILY, T0, &a), ESL_SCHED_OK);
+    CHECK_INT(req("PUT", "/api/config", "{\"tz\":\"EST5\"}", AT(T0)), 200);
+    CHECK_INT(slot_at(2, ESL_SCHED_DAILY), T0 + DAY + 3600);
+    /* back east to UTC at 09:00 UTC: 08:00 has passed in the new zone, so it is applied now */
+    CHECK_INT(req("PUT", "/api/config", "{\"tz\":\"UTC0\"}", AT(T0 + DAY - 3 * 3600)), 200);
+    CHECK_INT(slot_at(2, ESL_SCHED_DAILY), T0 + DAY - 4 * 3600);
+    CHECK_INT(esl_sched_tick(&sched, &st, AT(T0 + DAY - 3 * 3600)), 1);
+    CHECK(shows(2, "A"));
+    CHECK_INT(slot_at(2, ESL_SCHED_DAILY), T0 + 2 * DAY - 4 * 3600);
+    /* far east, to +11 h at 21:00 local: the next 08:00 local is 21:00 UTC */
+    CHECK_INT(req("PUT", "/api/config", "{\"tz\":\"AEDT-11\"}", AT(T0 + DAY - 2 * 3600)), 200);
+    CHECK_INT(slot_at(2, ESL_SCHED_DAILY), T0 + DAY + 9 * 3600);
+
+    /* two daily series of a tag an hour apart both move an hour; neither is lost */
+    reset();
+    zone_offset = 3600;
+    esl_sched_init(&sched, entries, CAP, &zone_ops);
+    esl_sched_set_time(&sched, T0, 0, ESL_TIME_NTP);
+    at = T0 + DAY;
+    CHECK_INT(esl_sched_add_repeat(&sched, 3, &at, ESL_SCHED_DAILY, T0, &a), ESL_SCHED_OK);
+    at = T0 + DAY + 3600;
+    CHECK_INT(esl_sched_add_repeat(&sched, 3, &at, ESL_SCHED_DAILY, T0, &o), ESL_SCHED_OK);
+    zone_offset = 0;
+    CHECK_INT(esl_sched_retime(&sched, AT(T0)), 2);
+    CHECK_INT(esl_sched_count(&sched), 2);
+    CHECK(esl_sched_has_repeat(&sched, 3, T0 + DAY + 3600, ESL_SCHED_DAILY, 0));
+    CHECK(esl_sched_has_repeat(&sched, 3, T0 + DAY + 7200, ESL_SCHED_DAILY, 0));
+    /* and kept over a restart at their new times */
+    uint8_t copy[CAP][ESL_SCHED_BLOB_MAX];
+    size_t copy_len[CAP];
+    memcpy(copy, blobs, sizeof(copy));
+    memcpy(copy_len, blob_len, sizeof(copy_len));
+    esl_sched_init(&sched, entries, CAP, &zone_ops);
+    for (unsigned i = 0; i < CAP; i++)
+        if (copy_len[i])
+            CHECK(esl_sched_restore(&sched, i, copy[i], copy_len[i]));
+    CHECK(esl_sched_has_repeat(&sched, 3, T0 + DAY + 3600, ESL_SCHED_DAILY, 0));
+    CHECK(esl_sched_has_repeat(&sched, 3, T0 + DAY + 7200, ESL_SCHED_DAILY, 0));
+    api.clock = NULL;
+}
+
 static void test_api_repeat(void)
 {
     reset();
@@ -509,5 +616,6 @@ void test_sched(void)
     test_api_schedule();
     test_repeat();
     test_api_repeat();
+    test_repeat_tz();
     test_api_restored_tag();
 }
