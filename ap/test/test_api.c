@@ -20,7 +20,7 @@ static void persist_url(void *ctx, const char *url)
 }
 
 static esl_notify_t notify = {"", NULL, persist_url};
-static esl_api_t api = {&st, "s3cret", "0.1.0", &layouts, NULL, NULL, NULL, &notify, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL};
+static esl_api_t api = {&st, "s3cret", "0.1.0", &layouts, NULL, NULL, NULL, &notify, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL};
 static char resp[ESL_API_RESP_SIZE(CAP)];
 static uint64_t forgot;
 static int forget_radio(void *ctx, uint64_t id)
@@ -289,8 +289,14 @@ static void test_auth_lockout(void)
     CHECK_INT(esl_api_auth_check(&api, "Bearer wrong", t, &wait_s), 401);
 }
 
+static bool stock_off_now;
+static bool stock_off(void)
+{
+    return stock_off_now;
+}
+
 /* esl_api_int.h, private to esl_core */
-void esl_api_protocols_json(esl_sb_t *out, const char *list);
+void esl_api_protocols_json(esl_sb_t *out, const char *list, const char *skip, bool *skipped);
 
 /* ap.protocols: the build's ESL_PROTOCOLS (ap/manifest.py) as a JSON array */
 static void test_protocols_json(void)
@@ -303,9 +309,24 @@ static void test_protocols_json(void)
                               {",gicisky,", "[\"gicisky\"]"}};
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         esl_sb_init(&sb, buf, sizeof(buf));
-        esl_api_protocols_json(&sb, cases[i][0]);
+        esl_api_protocols_json(&sb, cases[i][0], NULL, NULL);
         buf[sb.len < sizeof(buf) ? sb.len : sizeof(buf) - 1] = 0;
         CHECK_STR(buf, cases[i][1]);
+    }
+    /* a protocol the radio cannot serve now (#493) is left out, and said so */
+    const char *skip[][3] = {{"openesl,solum-stock,gicisky", "[\"openesl\",\"gicisky\"]", "1"},
+                             {"openesl,solum-stock", "[\"openesl\"]", "1"},
+                             {"solum-stock", "[]", "1"},
+                             {"openesl,gicisky", "[\"openesl\",\"gicisky\"]", "0"},
+                             {"openesl,solum-stockx", "[\"openesl\",\"solum-stockx\"]", "0"},
+                             {"openesl,solum", "[\"openesl\",\"solum\"]", "0"}};
+    for (size_t i = 0; i < sizeof(skip) / sizeof(skip[0]); i++) {
+        bool skipped = true;
+        esl_sb_init(&sb, buf, sizeof(buf));
+        esl_api_protocols_json(&sb, skip[i][0], "solum-stock", &skipped);
+        buf[sb.len < sizeof(buf) ? sb.len : sizeof(buf) - 1] = 0;
+        CHECK_STR(buf, skip[i][1]);
+        CHECK(skipped == (skip[i][2][0] == '1'));
     }
 }
 
@@ -379,6 +400,23 @@ static void test_batch_and_list(void)
     poll_as_tag(0xABCDEF, 0, 1000);
     CHECK_INT(req("GET", "/api/tags", AUTH, NULL, 86400000), 200);
     CHECK(HAS(resp, "{\"ap\":{\"fw\":\"0.1.0\",\"board\":\"host\",\"board_name\":\"host\",\"protocols\":[\"openesl\"],\"uptime_s\":86400,\"channel\":25,\"max_tags\":8,\"table_full\":false,\"poll_s\":0},\"tags\":["));
+    /* a radio that cannot hear SoluM stock tags now (#493): solum-stock moves to protocols_off */
+    api.protocols = "openesl,solum-stock";
+    api.solum_stock_off = stock_off;
+    stock_off_now = true;
+    CHECK_INT(req("GET", "/api/tags", AUTH, NULL, 86400000), 200);
+    CHECK(HAS(resp, "\"protocols\":[\"openesl\"],\"protocols_off\":[\"solum-stock\"],\"uptime_s\""));
+    stock_off_now = false;
+    CHECK_INT(req("GET", "/api/tags", AUTH, NULL, 86400000), 200);
+    CHECK(HAS(resp, "\"protocols\":[\"openesl\",\"solum-stock\"],\"uptime_s\""));
+    CHECK(!HAS(resp, "protocols_off"));
+    api.protocols = "openesl"; /* off, but not built in: nothing to say */
+    stock_off_now = true;
+    CHECK_INT(req("GET", "/api/tags", AUTH, NULL, 86400000), 200);
+    CHECK(HAS(resp, "\"protocols\":[\"openesl\"],\"uptime_s\""));
+    CHECK(!HAS(resp, "protocols_off"));
+    api.protocols = NULL;
+    api.solum_stock_off = NULL;
     /* the network radio: its address and when it was last heard; no "radio" without a link */
     esl_radio_link_t link = {.up = true, .ip = 0xC0A803F9, .seen_ms = 86395000, .ver = 3};
     api.link = &link;

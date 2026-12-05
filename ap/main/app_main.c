@@ -158,6 +158,9 @@ void app_main(void)
     api.link = radio_uart_link();
 #endif
 #endif
+#ifdef CONFIG_ESL_SOLUM_STOCK_TAGS
+    api.solum_stock_off = radio_solum_stock_off;
+#endif
 #if !CONFIG_ESL_RADIO_STUB && !CONFIG_ESL_RADIO_SNIFFER
     api.tx_power = radio_tx_power();
     api.channel_settable = true; /* radio.c and radio_net.c move it (esl_store_channel_step) */

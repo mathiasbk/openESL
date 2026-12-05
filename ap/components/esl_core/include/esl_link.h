@@ -90,6 +90,10 @@ struct esl_link {
      * firmware tag keeps the vendor's PAN, so an AP serves it next to the openESL tags with
      * this. Call it after start(). Returns 0 or the driver's error. */
     int (*add_pan)(esl_link_t *l, uint16_t pan, const uint8_t ext_addr[8]);
+    /* add_pan was taken, but the radio says it has no second PAN (a C6 whose firmware is from
+     * before 1.0.1): it does not hear that PAN until it is updated. The driver sets and clears
+     * it from the radio's HELLO; false on a radio that does not report it. */
+    bool no_pan2;
     void *ctx;          /* the driver's own */
     esl_link_stats_t stats;
 };

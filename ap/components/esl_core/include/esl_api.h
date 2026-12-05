@@ -152,6 +152,9 @@ typedef struct {
                                and /api/jobs answers 404 */
     const char *protocols;  /* the tag protocols it speaks, "openesl,solum-stock" (ap.protocols in GET
                                /api/tags); NULL: the build's (ESL_PROTOCOLS, from its manifest) */
+    bool (*solum_stock_off)(void); /* true while the radio cannot hear SoluM stock-firmware tags (its firmware
+                                      has no second PAN, esl_link_t.no_pan2): "solum-stock" moves from
+                                      ap.protocols to ap.protocols_off; NULL: never */
 } esl_api_t;
 
 /* Against guessing the token: after ESL_API_AUTH_TRIES wrong tokens in a row the

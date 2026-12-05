@@ -938,13 +938,20 @@ static bool since_ok(const esl_api_changes_t *ch, const char *v, size_t len, uin
     return true;
 }
 
-void esl_api_protocols_json(esl_sb_t *out, const char *list)
+/* list ("openesl,solum-stock") as a JSON array, without the id skip (NULL: none);
+   *skipped (may be NULL) says whether skip was in it */
+void esl_api_protocols_json(esl_sb_t *out, const char *list, const char *skip, bool *skipped)
 {
     bool first = true;
+    if (skipped)
+        *skipped = false;
     esl_sb_puts(out, "[");
     for (const char *p = list; *p;) {
         size_t n = strcspn(p, ",");
-        if (n) {
+        if (n && skip && strlen(skip) == n && !strncmp(p, skip, n)) {
+            if (skipped)
+                *skipped = true;
+        } else if (n) {
             esl_sb_printf(out, "%s\"%.*s\"", first ? "" : ",", (int)n, p);
             first = false;
         }
@@ -965,7 +972,13 @@ static int get_all(const esl_api_t *api, const char *uri, uint64_t now_ms, esl_s
     /* the tag protocols the AP speaks (its manifest: ap/protocols.json), so a dashboard or Home
        Assistant can tell which tags it can serve */
     esl_sb_puts(out, ",\"protocols\":");
-    esl_api_protocols_json(out, api->protocols ? api->protocols : ESL_PROTOCOLS);
+    /* built in, but the radio cannot serve it now (its firmware is too old): in protocols_off,
+       so a client can tell the radio needs an update */
+    bool off = false;
+    esl_api_protocols_json(out, api->protocols ? api->protocols : ESL_PROTOCOLS,
+                           api->solum_stock_off && api->solum_stock_off() ? "solum-stock" : NULL, &off);
+    if (off)
+        esl_sb_puts(out, ",\"protocols_off\":[\"solum-stock\"]");
     esl_tag_cfg_t ap;
     esl_store_tag_defaults(api->store, &ap);
     esl_channel_state_t ch;
