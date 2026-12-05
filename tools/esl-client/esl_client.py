@@ -1929,7 +1929,7 @@ def restore(cli, b, dry_run=False, now=None, copy=False, force=False):
             lines.append(f"note: this AP keeps its own id {cur['ap_id']}; the tags of AP {ap_id} stay with that AP "
                          "(config --adopt takes them over)")
         elif cur["ap_id"] != ap_id:  # the same id: the same AP, and an adopt that runs stays
-            # a label of an AP that is off polls with lost 0 only once (an interval at most): 3 min tells them apart
+            # a tag of an AP that is off polls with lost 0 only once (an interval at most): 3 min tells them apart
             alive = [a for a in (cli.health().get("other_aps") or []) if a.get("ap_id") == ap_id
                      and not a.get("lost_long") and a.get("answered_s_ago") is not None and a["answered_s_ago"] < 180]
             if alive and not force:
@@ -2153,8 +2153,8 @@ def main(argv=None):
     s.add_argument("--force", action="store_true", help="take the backup's AP id even while that AP still answers "
                                                        "its tags here")
 
-    s = sub.add_parser("mac", help="the MAC of a tag from the number under the barcode on its label (no AP needed)")
-    s.add_argument("barcode", help="the 12 digits on the label, e.g. 020663461013")
+    s = sub.add_parser("mac", help="the MAC of a tag from the number under its barcode (no AP needed)")
+    s.add_argument("barcode", help="the 12 digits under the barcode, e.g. 020663461013")
     s.add_argument("--model", choices=sorted(MODEL_MAC_CODE), help="the tag's size; without it, every model")
     s = sub.add_parser("wifi", help="show the AP's WiFi, or set the network it joins")
     s.add_argument("ssid", nargs="?", help="network to join; \"\" forgets the saved one")

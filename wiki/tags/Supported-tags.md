@@ -1,35 +1,35 @@
-# Supported labels
+# Supported tags
 
-OpenESL runs on these labels. Each has its own page with photos, specifications, how to recognise it and what is known about it. Click a photo or a name to open it.
+OpenESL runs on these tags. Each has its own page with photos, specifications, how to recognise it and what is known about it. Click a photo or a name to open it.
 
-| Label | Product | Screen | Colours | Chip | Battery | Battery reading | Status | Photo |
+| Tag | Product | Screen | Colours | Chip | Battery | Battery reading | Status | Photo |
 |---|---|---|---|---|---|---|---|---|
-| [SoluM 2.9"](SoluM-2.9-ST-GM29XX2) | ST-GM29XX2 | 296 × 128 | black/white | ZBS243 | two CR2450 | yes | supported | <a href="SoluM-2.9-ST-GM29XX2"><img src="https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/tag-29-front.jpg" alt="The 2.9-inch label" width="140"></a> |
-| [SoluM 1.54"](SoluM-1.54-ST-GM16XX2) | ST-GM16XX2 | 200 × 200 | black/white | ZBS243 | one CR2450 | no (shows 0) | supported | <a href="SoluM-1.54-ST-GM16XX2"><img src="https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/tag-154-front.jpg" alt="The 1.54-inch label" width="70"></a> |
+| [SoluM 2.9"](SoluM-2.9-ST-GM29XX2) | ST-GM29XX2 | 296 × 128 | black/white | ZBS243 | two CR2450 | yes | supported | <a href="SoluM-2.9-ST-GM29XX2"><img src="https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/tag-29-front.jpg" alt="The 2.9-inch tag" width="140"></a> |
+| [SoluM 1.54"](SoluM-1.54-ST-GM16XX2) | ST-GM16XX2 | 200 × 200 | black/white | ZBS243 | one CR2450 | no (shows 0) | supported | <a href="SoluM-1.54-ST-GM16XX2"><img src="https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/tag-154-front.jpg" alt="The 1.54-inch tag" width="70"></a> |
 | [SoluM 2.9" red](SoluM-2.9-red-ST-GR29000) (**experimental**) | ST-GR29000 | 296 × 128 | black/white/red | ZBS243 | not checked | not tried | experimental | |
 
-The SoluM labels talk 802.15.4 to the AP, are flashed once in the [jig](Flashing-jig) and then take new firmware over the air. The 2.9" and 1.54" black/white also work **without flashing**, on the firmware they came with (experimental): see [Labels without flashing](Labels-without-flashing). Every [template](Label-templates) has a version for each. One AP serves every kind at the same time.
+The SoluM tags talk 802.15.4 to the AP, are flashed once in the [jig](Flashing-jig) and then take new firmware over the air. The 2.9" and 1.54" black/white also work **without flashing**, on the firmware they came with (experimental): see [Tags without flashing](Tags-without-flashing). Every [template](Tag-templates) has a version for each. One AP serves every kind at the same time.
 
-The list is made from [shared/models.json](https://github.com/mathiasbk/openESL/blob/master/shared/models.json), the one place a label model is described; the [README](https://github.com/mathiasbk/openESL/blob/master/README.md#supported-tags) shows the same list, including the Bluetooth tag below.
+The list is made from [shared/models.json](https://github.com/mathiasbk/openESL/blob/master/shared/models.json), the one place a tag model is described; the [README](https://github.com/mathiasbk/openESL/blob/master/README.md#supported-tags) shows the same list, including the Bluetooth tag below.
 
-## SoluM labels: flashed, or as they came
+## SoluM tags: flashed, or as they came
 
-The SoluM 2.9" and 1.54" can run OpenESL's own firmware, or keep the firmware they came with. Both ways the labels get your layouts, fields, pictures and the same [HTTP API](HTTP-API). How to set up the AP for labels as they came: [Labels without flashing](Labels-without-flashing).
+The SoluM 2.9" and 1.54" can run OpenESL's own firmware, or keep the firmware they came with. Both ways the tags get your layouts, fields, pictures and the same [HTTP API](HTTP-API). How to set up the AP for tags as they came: [Tags without flashing](Tags-without-flashing).
 
-| Label | Firmware on the label | How you start | AP | Status |
+| Tag | Firmware on the tag | How you start | AP | Status |
 |---|---|---|---|---|
 | [SoluM 2.9"](SoluM-2.9-ST-GM29XX2) (ST-GM29XX2) | OpenESL | Flash once in the jig | Any AP board from the web page | Supported |
-| [SoluM 2.9"](SoluM-2.9-ST-GM29XX2) (ST-GM29XX2) | Original, not flashed | Put a battery in | ESP32-C6 or C5 built with the SoluM option | Experimental, shown a layout on a real label |
+| [SoluM 2.9"](SoluM-2.9-ST-GM29XX2) (ST-GM29XX2) | Original, not flashed | Put a battery in | ESP32-C6 or C5 built with the SoluM option | Experimental, shown a layout on a real tag |
 | [SoluM 1.54"](SoluM-1.54-ST-GM16XX2) (ST-GM16XX2) | OpenESL | Flash once in the jig | Any AP board from the web page | Supported |
 | [SoluM 1.54"](SoluM-1.54-ST-GM16XX2) (ST-GM16XX2) | Original, not flashed | Put a battery in | ESP32-C6 or C5 built with the SoluM option | Experimental, joins the AP; picture format tried from a test program |
 
 **Original firmware, not flashed**
-- Pros: no jig, no pogo pins, no flasher board; the label is never changed and can go back to a SoluM system as it is; the quickest way to try OpenESL with a box of second-hand labels.
-- Cons: black and white only; no battery reading; no firmware updates over the air; the label picks its own check-in time (about every 5 minutes), so new content can take a few minutes; the AP has to use SoluM's channel 20 and PAN ID, so it serves only labels on original firmware; you build the AP firmware yourself for now (ESP32-C6 or C5 only).
+- Pros: no jig, no pogo pins, no flasher board; the tag is never changed and can go back to a SoluM system as it is; the quickest way to try OpenESL with a box of second-hand tags.
+- Cons: black and white only; no battery reading; no firmware updates over the air; the tag picks its own check-in time (about every 5 minutes), so new content can take a few minutes; the AP has to use SoluM's channel 20 and PAN ID, so it serves only tags on original firmware; you build the AP firmware yourself for now (ESP32-C6 or C5 only).
 
 **Flashed with OpenESL**
 - Pros: firmware updates over the air; battery reading on the 2.9"; the AP sets the check-in time (default 60 s) and night mode; works with every AP board, also the S3 + C6 and the Linux AP; the [red 2.9"](SoluM-2.9-red-ST-GR29000) (experimental).
-- Cons: each label goes in the [jig](Flashing-jig) once, which needs a flasher board and pogo pins; the original firmware is backed up first, and only that [backup](Label-backups) brings it back.
+- Cons: each tag goes in the [jig](Flashing-jig) once, which needs a flasher board and pogo pins; the original firmware is backed up first, and only that [backup](Tag-backups) brings it back.
 
 ## Bluetooth tags
 
@@ -47,7 +47,7 @@ The photos show the two units with the demo card the BLE AP sent them: red, yell
 ## Which one?
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/tags-29-and-154.jpg" alt="A 2.9-inch label with a big price and a QR code next to a 1.54-inch label with a small QR code" width="560">
+  <img src="https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/tags-29-and-154.jpg" alt="A 2.9-inch tag with a big price and a QR code next to a 1.54-inch tag with a small QR code" width="560">
 </p>
 
 - **The 2.9"** for shelf prices: a product name, a big price and a barcode or QR code side by side. Its battery level shows on the dashboard.
@@ -55,18 +55,18 @@ The photos show the two units with the demo card the BLE AP sent them: red, yell
 
 ## What the status means
 
-- **Supported:** works on hardware and is in every release. Not every release is tested on every label model.
-- **Experimental:** builds, but is not in a release yet or has not been tested on every label. Reports are welcome.
+- **Supported:** works on hardware and is in every release. Not every release is tested on every tag model.
+- **Experimental:** builds, but is not in a release yet or has not been tested on every tag. Reports are welcome.
 - **Planned:** someone has asked for it; nothing is built yet.
 
 ## Not supported yet
 
-Labels that look like the ones above but are not the same inside do not work with this firmware. Check the product name on the back before you flash. Known look-alikes:
+Tags that look like the ones above but are not the same inside do not work with this firmware. Check the product name on the back before you flash. Known look-alikes:
 
-| Label | Why it does not work yet |
+| Tag | Why it does not work yet |
 |---|---|
-| SoluM 1.54" ST-GR16000 | Older label with a 152 × 152 screen and another display |
+| SoluM 1.54" ST-GR16000 | Older tag with a 152 × 152 screen and another display |
 
-## Have a label that is not on the list?
+## Have a tag that is not on the list?
 
-OpenESL is meant to grow to more models and other makers than SoluM, also labels with other chips and radios. One other maker is already supported: the [Gicisky 2.9" BWRY Bluetooth tag](Gicisky-2.9-BWRY) above. [Suggest it in an issue](https://github.com/mathiasbk/openESL/issues/new?template=hardware.yml) with photos of the board and what is written on the chip and display. See [Adding hardware](Adding-hardware).
+OpenESL is meant to grow to more models and other makers than SoluM, also tags with other chips and radios. One other maker is already supported: the [Gicisky 2.9" BWRY Bluetooth tag](Gicisky-2.9-BWRY) above. [Suggest it in an issue](https://github.com/mathiasbk/openESL/issues/new?template=hardware.yml) with photos of the board and what is written on the chip and display. See [Adding hardware](Adding-hardware).

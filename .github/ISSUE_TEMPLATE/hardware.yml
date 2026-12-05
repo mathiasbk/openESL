@@ -1,5 +1,5 @@
 name: New hardware
-description: A label, access point or flasher that OpenESL does not support yet.
+description: A tag (price tag), access point or flasher that OpenESL does not support yet.
 labels: [hardware]
 body:
   - type: dropdown
@@ -7,7 +7,7 @@ body:
     attributes:
       label: Kind
       options:
-        - Label (tag)
+        - Tag (price tag)
         - Access point
         - Flasher or jig
     validations:

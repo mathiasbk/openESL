@@ -69,7 +69,7 @@ menu "OpenESL AP"
             Its API calls need the token as usual.
 
     config ESL_WEB_DESIGNER
-        bool "Design tab next to the dashboard (the web page's label designer)"
+        bool "Design tab next to the dashboard (the web page's tag designer)"
         depends on ESL_WEB_DASHBOARD
         default n
         help
@@ -248,7 +248,7 @@ menu "OpenESL AP"
         depends on (ESL_RADIO_DRIVER_IEEE802154 || ESL_RADIO_DRIVER_UART) && !ESL_RADIO_SNIFFER
         default n
         help
-            Some SoluM labels in the field still run the vendor's own firmware. The
+            Some SoluM tags in the field still run the vendor's own firmware. The
             AP answers their frames (components/esl_core/esl_solum_stock.c) next to
             the openESL ones, draws the same content with esl_render, and sends it in
             SoluM's own image format. Such a tag keeps its own PAN, which the radio
@@ -275,7 +275,7 @@ menu "OpenESL AP"
         default ""
         help
             The gateway's 8-byte 802.15.4 address as 16 hex digits in the order
-            the AP shows a MAC (as on the gateway's label, e.g.
+            the AP shows a MAC (as on the gateway's sticker, e.g.
             00:11:22:FF:FE:33:44:55; ':' or spaces allowed). A tag that is already
             attached only answers the gateway it was attached to, so the AP must
             present that address. Empty: the AP's own 802.15.4 address, which a

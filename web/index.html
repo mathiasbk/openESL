@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenESL tools</title>
-  <meta name="description" content="Design layouts for OpenESL e-paper labels and flash the tags and the access point from the browser.">
+  <meta name="description" content="Design layouts for OpenESL e-paper price tags and flash the tags and the access point from the browser.">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="img/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -40,8 +40,8 @@
   <main id="tab-home" class="tab" role="tabpanel">
     <section class="hero">
       <div class="hero-text">
-        <h2>Open firmware for e-paper shelf labels</h2>
-        <p class="lead">Turn SoluM e-paper tags into labels you control. An ESP32 access point sends them your text over radio, and any software can talk to it over plain HTTP. A separate BLE build also drives the Gicisky 2.9″ BWRY Bluetooth tag.</p>
+        <h2>Open firmware for e-paper price tags</h2>
+        <p class="lead">Turn SoluM e-paper price tags into tags you control. An ESP32 access point sends them your text over radio, and any software can talk to it over plain HTTP. A separate BLE build also drives the Gicisky 2.9″ BWRY Bluetooth tag.</p>
         <div class="hero-go">
           <a class="button primary big" href="#ap">Flash the firmware</a>
           <a class="button big" href="?demo=browser#dashboard" title="A pretend AP with six tags in this page, no hardware needed">Try the demo</a>
@@ -60,7 +60,7 @@
     <div class="cards">
       <a class="card link" href="#ap"><h3>Flash AP</h3><p>Choose a board and flash it over USB.</p></a>
       <a class="card link" href="#tag"><h3>Flash tag</h3><p>Back up the stock firmware and flash a tag.</p></a>
-      <a class="card link" href="#design"><h3>Design</h3><p>Lay out labels with a true preview.</p></a>
+      <a class="card link" href="#design"><h3>Design</h3><p>Lay out tags with a true preview.</p></a>
       <a class="card link" href="#dashboard"><h3>Dashboard</h3><p>See your AP and its tags.</p></a>
     </div>
     <section class="gallery" aria-labelledby="gallery-h">
@@ -72,7 +72,7 @@
         <figure><img src="img/gallery/photo.png" width="404" height="404" loading="lazy" alt="A photo, dithered by the access point, on a simulated 1.54″ tag"><figcaption>A photo, dithered by the access point</figcaption></figure>
         <figure><img src="img/gallery/guest-wifi.png" width="404" height="404" loading="lazy" alt="Guest WiFi with a QR code to join, on a simulated 1.54″ tag"><figcaption>Guest WiFi with a QR code to join</figcaption></figure>
         <figure class="wide"><img src="img/gallery/calendar.png" width="596" height="260" loading="lazy" alt="Your next events from a calendar, on a simulated 2.9″ tag"><figcaption>Your next events from a calendar</figcaption></figure>
-        <figure class="wide"><img src="img/gallery/shelf-red.png" width="596" height="260" loading="lazy" alt="A shelf label with a red bar, on a simulated 2.9″ black/white/red tag"><figcaption>A shelf label with red, on the 2.9″ black/white/red</figcaption></figure>
+        <figure class="wide"><img src="img/gallery/shelf-red.png" width="596" height="260" loading="lazy" alt="A price tag with a red bar, on a simulated 2.9″ black/white/red tag"><figcaption>A price tag with red, on the 2.9″ black/white/red</figcaption></figure>
         <figure class="wide"><img src="img/gallery/openesl-bwry-1.png" width="596" height="260" loading="lazy" alt="An openESL demo card on the Gicisky 2.9″ black/white/red/yellow tag NEMR92852188"><figcaption>openESL on the 2.9″ BWRY, tag NEMR92852188</figcaption></figure>
         <figure class="wide"><img src="img/gallery/openesl-bwry-2.png" width="596" height="260" loading="lazy" alt="An openESL demo card on the Gicisky 2.9″ black/white/red/yellow tag NEMR92835821"><figcaption>openESL on the 2.9″ BWRY, tag NEMR92835821</figcaption></figure>
         <figure><img src="img/gallery/3d-printer.png" width="404" height="404" loading="lazy" alt="A 3D print's progress, from Home Assistant, on a simulated 1.54″ tag"><figcaption>A 3D print's progress, from Home Assistant</figcaption></figure>
@@ -104,7 +104,7 @@
         <div class="menu-list" role="menu">
           <label class="item" role="menuitem">Open layout file…<input id="file-open" type="file" accept=".json,application/json" hidden></label>
           <button id="file-save" class="item" role="menuitem">Save layout file</button>
-          <button id="design-save" class="item" role="menuitem" title="A label design (esl-label) for tag/tools/label_design.py">Save label design <span class="muted">for label_design.py</span></button>
+          <button id="design-save" class="item" role="menuitem" title="A tag design (esl-label) for tag/tools/label_design.py">Save tag design <span class="muted">for label_design.py</span></button>
           <button id="json-open" class="item" role="menuitem">Show as JSON…</button>
           <hr>
           <button id="ap-reload" class="item" role="menuitem" hidden>Reload from the AP…</button>
@@ -855,9 +855,9 @@
               </div>
               <small id="set-tx-note"></small>
             </div>
-            <div class="field" id="set-adopt-field" hidden><span>Labels of other APs</span>
+            <div class="field" id="set-adopt-field" hidden><span>Tags of other APs</span>
               <div class="row">
-                <select id="set-adopt-sel" aria-label="Take over the labels of another AP"></select>
+                <select id="set-adopt-sel" aria-label="Take over the tags of another AP"></select>
                 <button type="button" id="set-adopt-go">Apply</button>
               </div>
               <small id="set-adopt-note"></small>
@@ -895,8 +895,8 @@
               </div>
               <fieldset id="bk-apid" class="bk-apid" hidden>
                 <legend>This AP is</legend>
-                <label class="check"><input type="radio" name="bk-apid" id="bk-apid-replace" value="replace" checked> In place of the AP the backup came from: its labels come here at once</label>
-                <label class="check"><input type="radio" name="bk-apid" id="bk-apid-copy" value="copy"> A second AP with the same setup: the labels stay with the old AP</label>
+                <label class="check"><input type="radio" name="bk-apid" id="bk-apid-replace" value="replace" checked> In place of the AP the backup came from: its tags come here at once</label>
+                <label class="check"><input type="radio" name="bk-apid" id="bk-apid-copy" value="copy"> A second AP with the same setup: the tags stay with the old AP</label>
               </fieldset>
               <div class="row"><button id="bk-go" type="button" class="primary">Restore</button><button id="bk-cancel" type="button">Cancel</button></div>
             </div>

@@ -3,9 +3,9 @@
 </h1>
 
 <p align="center">
-  Open firmware for SoluM e-paper shelf labels and an ESP32-C6 access point, with support for Bluetooth price tags.<br>
-  Put prices and text on the labels from any software, with one HTTP request.<br>
-  SoluM labels on their original firmware can work too, with no flashing (experimental).
+  Open firmware for SoluM e-paper price tags (electronic shelf labels) and an ESP32-C6 access point, with support for Bluetooth price tags.<br>
+  Put prices and text on the tags from any software, with one HTTP request.<br>
+  SoluM tags on their original firmware can work too, with no flashing (experimental).
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="https://mathiasbk.github.io/openESL/?demo=browser#dashboard"><b>Try the demo</b></a> ·
   <a href="https://mathiasbk.github.io/openESL/#ap">Flash the AP</a> ·
   <a href="https://mathiasbk.github.io/openESL/#tag">Flash a tag</a> ·
-  <a href="https://mathiasbk.github.io/openESL/#design">Label designer</a> ·
+  <a href="https://mathiasbk.github.io/openESL/#design">Tag designer</a> ·
   <a href="https://mathiasbk.github.io/openESL/#api">API docs</a> ·
   <a href="https://github.com/mathiasbk/openESL/wiki">Wiki</a>
 </p>
@@ -32,19 +32,19 @@
 
 ## Features
 
-- **No flashing needed (experimental).** A SoluM 1.54" or 2.9" label that still runs the firmware it came with can be used as it is: put a battery in, and an AP built with the SoluM option draws its screen and sends it in SoluM's own format. No jig, no pogo pins, and the label is never changed. Tried on a real 2.9" on its original firmware, which joined the AP and showed a layout. [Labels without flashing](https://github.com/mathiasbk/openESL/wiki/Labels-without-flashing)
-- **SoluM e-paper labels** on the ZBS243 chip, 2.9" and 1.54" (and the 2.9" with red, experimental), flashed once with OpenESL's own firmware for over-the-air updates, settings and battery readings. More makers and models are welcome.
+- **No flashing needed (experimental).** A SoluM 1.54" or 2.9" tag that still runs the firmware it came with can be used as it is: put a battery in, and an AP built with the SoluM option draws its screen and sends it in SoluM's own format. No jig, no pogo pins, and the tag is never changed. Tried on a real 2.9" on its original firmware, which joined the AP and showed a layout. [Tags without flashing](https://github.com/mathiasbk/openESL/wiki/Tags-without-flashing)
+- **SoluM e-paper tags** on the ZBS243 chip, 2.9" and 1.54" (and the 2.9" with red, experimental), flashed once with OpenESL's own firmware for over-the-air updates, settings and battery readings. More makers and models are welcome.
 - **A plain HTTP API** on the access point, protected by a token, for scripts, web shops and home automation ([Home Assistant integration](https://github.com/mathiasbk/openesl-homeassistant), [OpenAPI](docs/openapi.yaml)).
 - **Your own layouts**, drawn in the browser with a pixel-exact preview: text and your own fonts, barcodes, QR codes, pictures, dates and scheduled prices.
-- **A dashboard** on the AP with every label's screen, signal, battery and firmware, and a webhook when something needs attention.
-- **Updates without cables:** the AP updates itself over WiFi and passes new firmware to the labels over the radio.
+- **A dashboard** on the AP with every tag's screen, signal, battery and firmware, and a webhook when something needs attention.
+- **Updates without cables:** the AP updates itself over WiFi and passes new firmware to the tags over the radio.
 - **Flashing from the browser** over Web Serial, with nothing to install, and **backup and restore** of everything the AP keeps.
-- **A simulator** that runs the label firmware and the AP together on a PC, so you can try the API without any hardware.
+- **A simulator** that runs the tag firmware and the AP together on a PC, so you can try the API without any hardware.
 - **Written from scratch** and released under the **[MIT licence](LICENSE)**.
 
 ## What you can make
 
-Every picture here is a tag's screen. The 802.15.4 pictures are simulated: the access point drew them and the tag firmware showed them, with the same code that runs on real hardware ([tools/gallery/render_gallery.py](tools/gallery/render_gallery.py) renders them). The two Gicisky 2.9" cards are drawn in the tag's own four colours, one per tag ([tools/gallery/render_bwry.py](tools/gallery/render_bwry.py) draws them). Start from one of the [templates](templates/README.md), draw your own layout with text, fonts, boxes, lines, icons, barcodes and QR codes in the [label designer](https://mathiasbk.github.io/openESL/#design), or send a photo and let the AP dither it. All the example text is made up.
+Every picture here is a tag's screen. The 802.15.4 pictures are simulated: the access point drew them and the tag firmware showed them, with the same code that runs on real hardware ([tools/gallery/render_gallery.py](tools/gallery/render_gallery.py) renders them). The two Gicisky 2.9" cards are drawn in the tag's own four colours, one per tag ([tools/gallery/render_bwry.py](tools/gallery/render_bwry.py) draws them). Start from one of the [templates](templates/README.md), draw your own layout with text, fonts, boxes, lines, icons, barcodes and QR codes in the [tag designer](https://mathiasbk.github.io/openESL/#design), or send a photo and let the AP dither it. All the example text is made up.
 
 <table>
   <tr>
@@ -60,7 +60,7 @@ Every picture here is a tag's screen. The 802.15.4 pictures are simulated: the a
     <td align="center" valign="top"><img src="docs/images/gallery/3d-printer.png" alt="A 3D print at 70 percent, time left and a progress bar" width="156"><br><sub>3D printer</sub></td>
   </tr>
   <tr>
-    <td align="center" valign="top"><img src="docs/images/gallery/shelf-red.png" alt="A shelf label with the product name on a red bar and a big price" width="340"><br><sub>Red, on the 2.9" black/white/red</sub></td>
+    <td align="center" valign="top"><img src="docs/images/gallery/shelf-red.png" alt="A price tag with the product name on a red bar and a big price" width="340"><br><sub>Red, on the 2.9" black/white/red</sub></td>
     <td align="center" valign="top"><img src="docs/images/gallery/opening-hours.png" alt="Opening hours for weekdays, Saturday and Sunday" width="156"><br><sub>Opening hours</sub></td>
   </tr>
   <tr>
@@ -73,10 +73,10 @@ More, with barcodes and signs, on the [web page](https://mathiasbk.github.io/ope
 
 ## What you need
 
-- One of the [supported labels](#supported-tags).
-- An **ESP32-C6** board with USB as the access point (about 400 labels). For more labels, other setups work too: see [Choosing an access point board](https://github.com/mathiasbk/openESL/wiki/Access-point-boards).
+- One of the [supported tags](#supported-tags).
+- An **ESP32-C6** board with USB as the access point (about 400 tags). For more tags, other setups work too: see [Choosing an access point board](https://github.com/mathiasbk/openESL/wiki/Access-point-boards).
 
-  | Access point | Labels | Status |
+  | Access point | Tags | Status |
   |---|---|---|
   | ESP32-C6 (with or without a 0.96" screen) | about 400 | supported |
   | ESP32-S3 + ESP32-C6 as its radio on a cable | 1000 | supported |
@@ -85,7 +85,7 @@ More, with barcodes and signs, on the [web page](https://mathiasbk.github.io/ope
   | [Linux AP](https://github.com/mathiasbk/openESL/wiki/Linux-AP): a Raspberry Pi or PC with an ESP32-C6 on USB, plus C6 radios over WiFi | depends on the computer | experimental |
 
   Every one of them is set up from the Flash AP tab of the web page.
-- To flash labels with OpenESL: a small **flasher** board (for example a Wemos D1 mini) and a pogo-pin jig for the test pads behind the battery ([Building the flasher](https://github.com/mathiasbk/openESL/wiki/Building-the-flasher)), and a desktop browser with Web Serial: Chrome, Edge, or Firefox 151 or newer. Labels used [without flashing](https://github.com/mathiasbk/openESL/wiki/Labels-without-flashing) need none of this, but an ESP32-C6 or C5 AP you build yourself with the SoluM option.
+- To flash tags with OpenESL: a small **flasher** board (for example a Wemos D1 mini) and a pogo-pin jig for the test pads behind the battery ([Building the flasher](https://github.com/mathiasbk/openESL/wiki/Building-the-flasher)), and a desktop browser with Web Serial: Chrome, Edge, or Firefox 151 or newer. Tags used [without flashing](https://github.com/mathiasbk/openESL/wiki/Tags-without-flashing) need none of this, but an ESP32-C6 or C5 AP you build yourself with the SoluM option.
 
 The whole list, with links, is on [What you need](https://github.com/mathiasbk/openESL/wiki/What-you-need).
 
@@ -105,33 +105,33 @@ The whole list, with links, is on [What you need](https://github.com/mathiasbk/o
   <sub>The Gicisky 2.9" BWRY over Bluetooth, with the demo card the BLE AP sent it</sub>
 </p>
 
-The list is made from [shared/models.json](shared/models.json). The SoluM 1.54" and 2.9" also work [without flashing](https://github.com/mathiasbk/openESL/wiki/Labels-without-flashing), on their original firmware: see below. **Have a label that is not on the list?** [Suggest it in an issue](https://github.com/mathiasbk/openESL/issues/new?template=hardware.yml) with photos of the board and what is written on the chip and display, or see [Adding hardware](https://github.com/mathiasbk/openESL/wiki/Adding-hardware).
+The list is made from [shared/models.json](shared/models.json). The SoluM 1.54" and 2.9" also work [without flashing](https://github.com/mathiasbk/openESL/wiki/Tags-without-flashing), on their original firmware: see below. **Have a tag that is not on the list?** [Suggest it in an issue](https://github.com/mathiasbk/openESL/issues/new?template=hardware.yml) with photos of the board and what is written on the chip and display, or see [Adding hardware](https://github.com/mathiasbk/openESL/wiki/Adding-hardware).
 
-### SoluM labels: flashed, or as they came
+### SoluM tags: flashed, or as they came
 
-The SoluM 2.9" and 1.54" can run OpenESL's own firmware, or keep the firmware they came with. Both ways the labels get your layouts, fields, pictures and the same HTTP API.
+The SoluM 2.9" and 1.54" can run OpenESL's own firmware, or keep the firmware they came with. Both ways the tags get your layouts, fields, pictures and the same HTTP API.
 
-| Label | Firmware on the label | How you start | AP | Status |
+| Tag | Firmware on the tag | How you start | AP | Status |
 |---|---|---|---|---|
 | SoluM 2.9" (ST-GM29XX2) | OpenESL | Flash once in the jig | Any AP board from the web page | Supported |
-| SoluM 2.9" (ST-GM29XX2) | Original, not flashed | Put a battery in | ESP32-C6 or C5 built with the SoluM option | Experimental, shown a layout on a real label |
+| SoluM 2.9" (ST-GM29XX2) | Original, not flashed | Put a battery in | ESP32-C6 or C5 built with the SoluM option | Experimental, shown a layout on a real tag |
 | SoluM 1.54" (ST-GM16XX2) | OpenESL | Flash once in the jig | Any AP board from the web page | Supported |
 | SoluM 1.54" (ST-GM16XX2) | Original, not flashed | Put a battery in | ESP32-C6 or C5 built with the SoluM option | Experimental, joins the AP; picture format tried from a test program |
 
 **Original firmware, not flashed**
-- Pros: no jig, no pogo pins, no flasher board; the label is never changed and can go back to a SoluM system as it is; the quickest way to try OpenESL with a box of second-hand labels.
-- Cons: black and white only; no battery reading; no firmware updates over the air; the label picks its own check-in time (about every 5 minutes), so new content can take a few minutes; the AP has to use SoluM's channel 20 and PAN ID, so it serves only labels on original firmware; you build the AP firmware yourself for now (ESP32-C6 or C5 only).
+- Pros: no jig, no pogo pins, no flasher board; the tag is never changed and can go back to a SoluM system as it is; the quickest way to try OpenESL with a box of second-hand tags.
+- Cons: black and white only; no battery reading; no firmware updates over the air; the tag picks its own check-in time (about every 5 minutes), so new content can take a few minutes; the AP has to use SoluM's channel 20 and PAN ID, so it serves only tags on original firmware; you build the AP firmware yourself for now (ESP32-C6 or C5 only).
 
 **Flashed with OpenESL**
 - Pros: firmware updates over the air; battery reading on the 2.9"; the AP sets the check-in time (default 60 s) and night mode; works with every AP board, also the S3 + C6 and the Linux AP; the red 2.9" (experimental).
-- Cons: each label goes in the jig once, which needs a flasher board and pogo pins; the original firmware is backed up first, and only that backup brings it back.
+- Cons: each tag goes in the jig once, which needs a flasher board and pogo pins; the original firmware is backed up first, and only that backup brings it back.
 
 ## Getting started
 
 Everything is done from the web page at **[mathiasbk.github.io/openESL](https://mathiasbk.github.io/openESL/)**, which always serves the latest release. The step-by-step guide is [Getting started](https://github.com/mathiasbk/openESL/wiki/Getting-started) in the wiki. Already running OpenEPaperLink? See [Coming from OpenEPaperLink](https://github.com/mathiasbk/openESL/wiki/Coming-from-OpenEPaperLink).
 
 1. **Flash the access point** on the [Flash AP](https://mathiasbk.github.io/openESL/#ap) tab, and give it your WiFi and an API token.
-2. **Flash the labels** in the jig on the [Flash tag](https://mathiasbk.github.io/openESL/#tag) tab. Each label backs up its original firmware first. Or skip this step: [Labels without flashing](https://github.com/mathiasbk/openESL/wiki/Labels-without-flashing) shows how an AP can drive SoluM labels on their original firmware.
+2. **Flash the tags** in the jig on the [Flash tag](https://mathiasbk.github.io/openESL/#tag) tab. Each tag backs up its original firmware first. Or skip this step: [Tags without flashing](https://github.com/mathiasbk/openESL/wiki/Tags-without-flashing) shows how an AP can drive SoluM tags on their original firmware.
 3. **Design your layouts** on the [Design](https://mathiasbk.github.io/openESL/#design) tab, or use the built-in `price` and `text` layouts.
 4. **Send content** from your own software:
 
@@ -141,20 +141,20 @@ curl -X PUT http://openesl.local/api/tags/00000123456789A8 \
   -d '{"layout": "price", "fields": ["Lettmelk 1 L", "24,90", "kr 24,90/L"]}'
 ```
 
-The label shows it at its next check-in.
+The tag shows it at its next check-in.
 
 ## Try it without hardware
 
-**[Open the demo](https://mathiasbk.github.io/openESL/?demo=browser#dashboard)** in your browser: a pretend AP with six labels runs in the page, so the dashboard and the label designer work as with a real one, with nothing to install. Send text or a layout and watch the label change at its next check-in.
+**[Open the demo](https://mathiasbk.github.io/openESL/?demo=browser#dashboard)** in your browser: a pretend AP with six tags runs in the page, so the dashboard and the tag designer work as with a real one, with nothing to install. Send text or a layout and watch the tag change at its next check-in.
 
-For the real firmware, the [simulator](sim/README.md) runs the label firmware and the AP together on a PC (Linux or macOS, with a C compiler and make):
+For the real firmware, the [simulator](sim/README.md) runs the tag firmware and the AP together on a PC (Linux or macOS, with a C compiler and make):
 
 ```bash
-make -C sim                                                # builds every SoluM label model and runs the tests
-sim/build/154/esl-sim serve --speed 60 --png /tmp/screen.png  # a simulated AP with one label, 60 times faster than real time
+make -C sim                                                # builds every SoluM tag model and runs the tests
+sim/build/154/esl-sim serve --speed 60 --png /tmp/screen.png  # a simulated AP with one tag, 60 times faster than real time
 ```
 
-`serve` prints the serial port it opened; [esl-client](tools/esl-client/README.md) talks to it as to a real AP, and the label's screen is saved to the PNG ([details](sim/README.md#serial-port-esl-sim-serve)).
+`serve` prints the serial port it opened; [esl-client](tools/esl-client/README.md) talks to it as to a real AP, and the tag's screen is saved to the PNG ([details](sim/README.md#serial-port-esl-sim-serve)).
 
 ## How it works
 
@@ -162,30 +162,30 @@ sim/build/154/esl-sim serve --speed 60 --png /tmp/screen.png  # a simulated AP w
 flowchart LR
     client["Your software<br/>(script, web shop, home automation)"]
     ap["ESP32-C6 access point<br/>HTTP API · stores text per tag<br/>draws each tag's screen"]
-    tags["Labels (ZBS243)<br/>2.9-inch and 1.54-inch e-paper"]
+    tags["Tags (ZBS243)<br/>2.9-inch and 1.54-inch e-paper"]
     client -- "HTTP + token<br/>(WiFi or USB)" --> ap
     ap -- "802.15.4 radio<br/>(screen images)" --> tags
 ```
 
-The AP keeps a few text fields per label and draws each label's screen from them; the label fetches the image when it changes. More on [How it works](https://github.com/mathiasbk/openESL/wiki/How-it-works).
+The AP keeps a few text fields per tag and draws each tag's screen from them; the tag fetches the image when it changes. More on [How it works](https://github.com/mathiasbk/openESL/wiki/How-it-works).
 
 <p align="center">
-  <img src="docs/images/tag-screens.png" alt="Three label screens: two 2.9-inch labels and one 1.54-inch label with a product name, a large price and a unit price" width="720">
+  <img src="docs/images/tag-screens.png" alt="Three tag screens: two 2.9-inch tags and one 1.54-inch tag with a product name, a large price and a unit price" width="720">
 </p>
 
 ## Screenshots
 
-**Label designer.** Drag and resize boxes on a pixel-exact preview and type the sample text next to each field ([Label designer](https://github.com/mathiasbk/openESL/wiki/Label-designer)).
+**Tag designer.** Drag and resize boxes on a pixel-exact preview and type the sample text next to each field ([Tag designer](https://github.com/mathiasbk/openESL/wiki/Tag-designer)).
 
-![The label designer: the layouts and elements on the left, a 2.9-inch shelf layout with the bar by the selected element in the middle, the fields with their sample text on the right](docs/images/web-designer.png)
+![The tag designer: the layouts and elements on the left, a 2.9-inch shelf layout with the bar by the selected element in the middle, the fields with their sample text on the right](docs/images/web-designer.png)
 
-**Dashboard.** The AP's state and every label, served by the AP itself at `http://openesl.local/` ([Dashboard](https://github.com/mathiasbk/openESL/wiki/Dashboard)).
+**Dashboard.** The AP's state and every tag, served by the AP itself at `http://openesl.local/` ([Dashboard](https://github.com/mathiasbk/openESL/wiki/Dashboard)).
 
 ![The dashboard: the access point's firmware, uptime, radio channel and poll interval, and a table with one tag, its last and next check-in, signal, battery and firmware](docs/images/web-dashboard.png)
 
 ## Status
 
-OpenESL runs on real 2.9" and 1.54" labels, with the ESP32-C6 and the ESP32-S3 + C6 as access points; the ESP32-C5, the S3 with C6 radios over WiFi and the Linux AP are experimental. Labels [without flashing](https://github.com/mathiasbk/openESL/wiki/Labels-without-flashing) are experimental: a SoluM 2.9" on its original firmware joined an ESP32-C6 AP built with the SoluM option and showed a text layout, and a 1.54" has joined it and shown a picture sent in SoluM's format from a test program; the option is not in the ready-made AP firmware yet. The features are tested on a PC and in CI, and most of them on real labels; what has not been tried on hardware yet is marked experimental here, in the wiki and in the [release notes](https://github.com/mathiasbk/openESL/releases). Coming from an older version? See [Upgrading from older versions](https://github.com/mathiasbk/openESL/wiki/Upgrading-from-older-versions). What comes next is on the [Roadmap](https://github.com/mathiasbk/openESL/wiki/Roadmap).
+OpenESL runs on real 2.9" and 1.54" tags, with the ESP32-C6 and the ESP32-S3 + C6 as access points; the ESP32-C5, the S3 with C6 radios over WiFi and the Linux AP are experimental. Tags [without flashing](https://github.com/mathiasbk/openESL/wiki/Tags-without-flashing) are experimental: a SoluM 2.9" on its original firmware joined an ESP32-C6 AP built with the SoluM option and showed a text layout, and a 1.54" has joined it and shown a picture sent in SoluM's format from a test program; the option is not in the ready-made AP firmware yet. The features are tested on a PC and in CI, and most of them on real tags; what has not been tried on hardware yet is marked experimental here, in the wiki and in the [release notes](https://github.com/mathiasbk/openESL/releases). Coming from an older version? See [Upgrading from older versions](https://github.com/mathiasbk/openESL/wiki/Upgrading-from-older-versions). What comes next is on the [Roadmap](https://github.com/mathiasbk/openESL/wiki/Roadmap).
 
 The Gicisky 2.9" BWRY Bluetooth tag keeps its own firmware. An ESP32-S3 + C6 AP sends to it next to its 802.15.4 tags; on an ESP32-C6 it takes the separate BLE AP build, tried with two tags ([docs/ble-tags.md](docs/ble-tags.md#which-ap)).
 
@@ -193,10 +193,10 @@ The Gicisky 2.9" BWRY Bluetooth tag keeps its own firmware. An ESP32-S3 + C6 AP 
 
 | Folder | Contents |
 |---|---|
-| [web/](web/README.md) | Web page: label designer, dashboard, and flashing of tags and the AP from the browser |
+| [web/](web/README.md) | Web page: tag designer, dashboard, and flashing of tags and the AP from the browser |
 | [ap/](ap/) | AP firmware (ESP-IDF) with the HTTP API, for the boards in [ap/boards](ap/boards/README.md), and the C6 radio in [ap/radio](ap/radio/README.md) |
 | [tag/](tag/) | Tag firmware for the ZBS243 (SDCC, 8051) |
-| [shared/](shared/) | `proto.h` (the radio packets) and `models.json` (the label models) |
+| [shared/](shared/) | `proto.h` (the radio packets) and `models.json` (the tag models) |
 | [sim/](sim/README.md) | Tag firmware and AP core together on the PC, with a simulated radio link |
 | [tools/](tools/) | [`esl-client`](tools/esl-client/README.md) (client for the API, backup, OTA), [`flash-tui`](tools/flash-tui/README.md), [`wemos-debug`](tools/wemos-debug/README.md), `power-budget`, [`ble-probe`](tools/ble-probe/README.md) (learning a Bluetooth tag's protocol) |
 | [docs/](docs/README.md) | Protocol, API, hardware notes and the release process |
@@ -207,11 +207,11 @@ The Gicisky 2.9" BWRY Bluetooth tag keeps its own firmware. An ESP32-S3 + C6 AP 
 
 ## Contributing
 
-Help is welcome, most of all with hardware we have not tried yet: other labels (other SoluM sizes, other ZBS243 labels, other chips), other access point boards, and other flashers and jigs. Open an issue with what you have, or a pull request. Bug reports and fixes for everything else are just as welcome.
+Help is welcome, most of all with hardware we have not tried yet: other tags (other SoluM sizes, other ZBS243 tags, other chips), other access point boards, and other flashers and jigs. Open an issue with what you have, or a pull request. Bug reports and fixes for everything else are just as welcome.
 
 ## A clean implementation
 
-OpenESL is written from scratch. It does not contain code from other firmware for the same hardware, and flashed labels use its own radio protocol. For labels on their original firmware the AP speaks the maker's protocol, from our own measurements, not from other firmware ([docs/sources.md](docs/sources.md)). Third-party code is only used where its licence allows it (ESP-IDF, the Inter font, the QR encoder after Project Nayuki). Where each hardware fact comes from is listed in [docs/sources.md](docs/sources.md).
+OpenESL is written from scratch. It does not contain code from other firmware for the same hardware, and flashed tags use its own radio protocol. For tags on their original firmware the AP speaks the maker's protocol, from our own measurements, not from other firmware ([docs/sources.md](docs/sources.md)). Third-party code is only used where its licence allows it (ESP-IDF, the Inter font, the QR encoder after Project Nayuki). Where each hardware fact comes from is listed in [docs/sources.md](docs/sources.md).
 
 ## Credits
 

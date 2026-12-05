@@ -1,6 +1,6 @@
 # Tag firmware (ZBS243 / SEM9110)
 
-Own firmware for the SoluM ST-GM29XX2 (2.9", 296×128, black/white) and the ST-GM16XX2 (1.54", 200×200, black/white), and experimental for the ST-GR29000 (2.9", black/white/red, not tried on a label yet), one build per model (`src/model.h`). The tag asks the AP for news, downloads the screen the AP has drawn (a 1-bit image, IMG blocks) into its SPI flash and streams it to the display. It draws only its own status screens (start-up, "No AP found") with built-in fonts.
+Own firmware for the SoluM ST-GM29XX2 (2.9", 296×128, black/white) and the ST-GM16XX2 (1.54", 200×200, black/white), and experimental for the ST-GR29000 (2.9", black/white/red, not tried on a tag yet), one build per model (`src/model.h`). The tag asks the AP for news, downloads the screen the AP has drawn (a 1-bit image, IMG blocks) into its SPI flash and streams it to the display. It draws only its own status screens (start-up, "No AP found") with built-in fonts.
 
 Background and requirements: [docs/tag-firmware.md](../docs/tag-firmware.md), [docs/protocol.md](../docs/protocol.md), [docs/requirements.md](../docs/requirements.md). All code here is written for this project; the hardware facts it relies on are listed with their sources in [docs/sources.md](../docs/sources.md).
 
@@ -103,9 +103,9 @@ Flash with [ZBS_Flasher](https://github.com/atc1441/ZBS_Flasher) (`write build/f
 
 **Size now (SDCC 4.5.0, 2026-10-20, `build.py fw`, with OTA and images):** the bootloader is 994 of 1,024 bytes; the application is 39,654 bytes for the 2.9" and 40,079 for the 1.54" (of 61,440 from 0x0400 to `CODE_SIZE`), 1,756 (2.9") and 1,974 (1.54") bytes of XRAM from 0xE300 and 223 bytes free for the stack in internal RAM. Leaving the drawing of content to the AP took about 19 KB of code and 1 KB of XRAM off the tag.
 
-## Label design (JSON)
+## Tag design (JSON)
 
-Design files are in `designs/`. The format and rules are at the top of `tools/label_design.py`. A design says which layout the label uses, which fields it fills (with placeholders such as `{name}`), and the styles. `render` gives the fields in the same form as the body of `PUT /api/tags/{mac}`, so a client can send them directly.
+Design files are in `designs/`. The format and rules are at the top of `tools/label_design.py`. A design says which layout the tag uses, which fields it fills (with placeholders such as `{name}`), and the styles. `render` gives the fields in the same form as the body of `PUT /api/tags/{mac}`, so a client can send them directly.
 
 ```bash
 python tools/label_design.py check designs/*.json
@@ -115,7 +115,7 @@ python -m unittest discover -s test -p "test_label_*.py"
 
 The design does not change the firmware, and the tag never sees it: the AP draws the screen. Its layout is one of the built-in layouts "price" and "text", or a layout from a layout file (`designs/layouts/<model>.json`, uploaded to the AP); the field names then come from that file (`render <design> <data> designs/layouts/2.9.json`). The styles `price_highlight` and `frame` map to flag bits 0 and 1 and have the same names as in the API. Characters the AP replaces itself (dashes, curly quotes, "…") are allowed, and the length limit is counted after the replacement, as on the AP.
 
-The example layout files hold `shelf` and `sign`, and four product labels: `vare` (brand in a black band, name, article number/EAN, price), `vare-mva` (brand, name, a small note such as the price inc. VAT, and the highlighted price), `vare-ean` (brand, name, price, and the EAN-13 as a barcode with the digits under it), and `vare-priser` (brand, name, a note, the price ex. VAT and the highlighted price inc. VAT, fields `price` and `price_ex`; the client sends both, so each product can have its own VAT rate, as in `designs/vare-priser.json`). A layout takes at most 16 fields from the content (six up to 0.9.2), but fixed texts such as "inkl. mva" can live in the layout file itself (`"text": "inkl. mva"` instead of `"field"`, as in `vare-ean`), so they need no field. A label text that changes with the content still comes from the design, as in `designs/vare-eks-mva.json` (`"note": "inkl. mva {price_inc}"`).
+The example layout files hold `shelf` and `sign`, and four product tags: `vare` (brand in a black band, name, article number/EAN, price), `vare-mva` (brand, name, a small note such as the price inc. VAT, and the highlighted price), `vare-ean` (brand, name, price, and the EAN-13 as a barcode with the digits under it), and `vare-priser` (brand, name, a note, the price ex. VAT and the highlighted price inc. VAT, fields `price` and `price_ex`; the client sends both, so each product can have its own VAT rate, as in `designs/vare-priser.json`). A layout takes at most 16 fields from the content (six up to 0.9.2), but fixed texts such as "inkl. mva" can live in the layout file itself (`"text": "inkl. mva"` instead of `"field"`, as in `vare-ean`), so they need no field. A tag text that changes with the content still comes from the design, as in `designs/vare-eks-mva.json` (`"note": "inkl. mva {price_inc}"`).
 
 `make host` draws every design with the data in `designs/examples/<id>.json` to `build/preview/<model>/design-<id>-<n>.png`. A design for a file layout is drawn for every model whose layout file has that layout. The screens are drawn by the AP's own code (`esl_render.c`, built on the PC by `web/build.py --native`), so they are the images the AP sends; an error in a layout file stops the run with the same message the AP would answer with.
 
