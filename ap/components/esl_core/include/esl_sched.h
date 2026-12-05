@@ -114,6 +114,13 @@ unsigned esl_sched_count(esl_sched_t *s);
 unsigned esl_sched_count_mac(esl_sched_t *s, uint64_t mac);
 /* Removes every entry for mac (all entries when all is true); returns how many. */
 unsigned esl_sched_remove(esl_sched_t *s, uint64_t mac, bool all);
+/* After a change of the AP's time zone (#464): every recurring entry that is not due yet
+ * moves to its local time of day (and weekday) in the new zone, the one nearest (within half
+ * a period) to its time in the old zone. Call it once the new zone is in use (utc_offset_at
+ * and esl_clock_utc_offset give the new offset). A time that has passed in the new zone is
+ * applied by the next esl_sched_tick, as if the AP had been off then. One-off entries keep
+ * their time in UTC. Returns how many entries moved. */
+unsigned esl_sched_retime(esl_sched_t *s, uint64_t now_ms);
 /* Copies the entry in a slot, with its content (c may be NULL). False if unused. */
 bool esl_sched_get_slot(esl_sched_t *s, unsigned slot, uint64_t *mac, uint32_t *at, esl_content_t *c);
 

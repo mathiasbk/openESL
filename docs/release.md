@@ -277,7 +277,7 @@ Every release has a section "Summary of X.Y.Z" here: a few sentences on what the
 
 ### Summary of 1.0.1
 
-The Bluetooth AP for the Gicisky/PICKSMART 2.9" black, white, red and yellow label is now in the release and on the web page: flash an ESP32-C6 from the Flash AP tab ("C6 for Bluetooth tags") instead of building it yourself, and update it from its dashboard. It is its own app, so an 802.15.4 AP and a Bluetooth AP never take each other's update. An ESP32-S3 AP now serves Gicisky Bluetooth tags next to its 802.15.4 tags, after the usual update over the air. A Bluetooth AP you built from 1.0.0 needs one USB flash; nothing else changes.
+The Bluetooth AP for the Gicisky/PICKSMART 2.9" black, white, red and yellow label is now in the release and on the web page: flash an ESP32-C6 from the Flash AP tab ("C6 for Bluetooth tags") instead of building it yourself, and update it from its dashboard. It is its own app, so an 802.15.4 AP and a Bluetooth AP never take each other's update. An ESP32-S3 AP now serves Gicisky Bluetooth tags next to its 802.15.4 tags, after the usual update over the air. A change of the AP's time zone now moves daily and weekly scheduled content to the same local time in the new zone at once, instead of after its next run (#464). A Bluetooth AP you built from 1.0.0 needs one USB flash; nothing else changes.
 
 ### Summary of 1.0.0
 
