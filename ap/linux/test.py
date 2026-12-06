@@ -380,6 +380,27 @@ def test_uart_solum_stock_own_radio(binary, tmp):
         radio.rx(5, poll_psdu(0x00000000FAC70088))
         radio.pump(1)
         check(len(radio.tx) == 1, "solum-stock radio: an openESL frame on it is left alone")
+
+        # a stock 1.54" POLL on it: the store and the layouts from this thread, as the sim's
+        # openESL tags are served from the main thread at the same time
+        def stock_poll(job):
+            return (bytes([0x61, 0xCC, 1, 0x34, 0x12, 0x55, 0x44, 0x33, 0xFE, 0xFF, 0x22, 0x11, 0x00])
+                    + struct.pack("<Q", 0xC8BA94FF0206C70F)
+                    + bytes([0xAA, 0x85, 0x1F, 0x00, 0x50]) + struct.pack(">I", job) + bytes(23) + b"\0\0")
+        radio.rx(4, stock_poll(0xFFFFFFFF))
+        radio.pump(1)
+        check(len(radio.tx) == 2 and radio.tx[1][22] == 0xDE,
+              "solum-stock radio: a POLL from a stock tag without content gets nothing new")
+        r = urllib.request.urlopen(urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/tags/C8BA94FF0206C70F", method="PUT",
+            data=json.dumps({"layout": "price", "fields": ["Milk", "24.90", "NOK"]}).encode(),
+            headers={"Authorization": "Bearer t", "Content-Type": "application/json"}), timeout=5)
+        check(r.status == 200, "solum-stock radio: content for the stock tag is taken")
+        radio.rx(4, stock_poll(0xFFFFFFFF))
+        radio.pump(1)
+        burst = radio.tx[2:]
+        check(len(burst) > 1 and all(f[22] == 0xAD and f[4:6] == b"\x34\x12" for f in burst),
+              "solum-stock radio: with content, its POLL gets the image burst on their radio")
         check(p.poll() is None, "solum-stock radio: the AP keeps running")
     finally:
         p.send_signal(signal.SIGTERM)
