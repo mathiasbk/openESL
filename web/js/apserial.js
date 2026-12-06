@@ -96,11 +96,15 @@ export class SerialAp {
         while (p < line.length && line[p] !== 32 && line[p] !== 10) p++;
         return dec.decode(line.subarray(s, p++));
       };
-      const status = Number(field());
+      // Both fields are plain digits; anything else (an echo of the request, a log line cut
+      // after "@ESL <seq> ") is not a reply. Number("") would be 0, so test the text itself
+      const st = field();
       const len = field();
       const more = len.endsWith("+");
-      const length = Number(more ? len.slice(0, -1) : len);
-      if (!Number.isInteger(status) || !Number.isInteger(length) || length < 0) continue;
+      const ln = more ? len.slice(0, -1) : len;
+      if (!/^\d+$/.test(st) || !/^\d+$/.test(ln)) continue;
+      const status = Number(st);
+      const length = Number(ln);
       // The body may hold newlines: put back what the line took past the header, then
       // take exactly length bytes and the closing newline
       const rest = line.subarray(Math.min(p, line.length));

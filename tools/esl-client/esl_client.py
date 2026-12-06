@@ -466,15 +466,16 @@ class SerialClient(Client):
                         continue
                     head = line[i + len(prefix):].split(b" ", 2)
                     # A log line with "@ESL <seq> " in it but no status and length after
-                    # (an echo of the request, say) is skipped, as js/apserial.js does
-                    try:
-                        status, length = int(head[0]), head[1]
-                        more = length.endswith(b"+")
-                        length = int(length.rstrip(b"+"))
-                    except (ValueError, IndexError):
+                    # (an echo of the request, say) is skipped, as js/apserial.js does. Both
+                    # fields are plain digits (int() would also take " 5", "+5" or "1_0")
+                    if len(head) < 2:
                         continue
-                    if length >= 0:
-                        break
+                    more = head[1].endswith(b"+")
+                    ln = head[1][:-1] if more else head[1]
+                    if not (head[0].isdigit() and ln.isdigit()):
+                        continue
+                    status, length = int(head[0]), int(ln)
+                    break
                 # The body may contain newlines: take exactly length bytes
                 payload = (head[2] if len(head) > 2 else b"")
                 if len(payload) < length + 1:
