@@ -332,11 +332,101 @@ def test_uart_solum_stock_same_pan(binary, tmp):
         log.close()
         os.close(radio.master)
         os.close(radio.slave)
+    with open(os.path.join(tmp, "uart-stock-same.log")) as lf:
+        check("look on 20" in lf.read(), "solum-stock: sharing a radio on channel 25 is warned about")
     p = subprocess.run([binary, "--data", os.path.join(tmp, "stock-none"), "--listen", f"127.0.0.1:{free_port()}",
                         "--radio", "none", "--netradio", f"127.0.0.1:{free_port()}", "--solum-stock-pan", "1234",
                         "--pan", "1234"], capture_output=True, timeout=20)
     check(p.returncode == 2 and b"network radios do not serve them" in p.stderr,
           "solum-stock: with network radios alone it is refused at the start")
+
+
+def test_uart_solum_stock_own_radio(binary, tmp):
+    """--solum-stock-radio (#487): the stock tags get a C6 of their own on channel 20, while the AP's
+    own radio and its openESL tags stay on their channel; refused where it cannot work"""
+    radio = FakeRadio()
+    radio.features = None                       # radio firmware from before 1.0.1 first
+    data = os.path.join(tmp, "uart-stock-own")
+    port = free_port()
+    log_path = os.path.join(tmp, "uart-stock-own.log")
+    log = open(log_path, "ab")
+    p = subprocess.Popen([binary, "--data", data, "--listen", f"127.0.0.1:{port}", "--radio", SIM,
+                          "--channel", "15", "--token", "t", "--solum-stock-pan", "1234",
+                          "--solum-stock-radio", "uart:" + radio.path,
+                          "--solum-stock-gw", "00:11:22:FF:FE:33:44:55"], stdout=log, stderr=log)
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/tags", headers={"Authorization": "Bearer t"})
+    try:
+        radio.pump(3)
+        c = radio.cfg_full
+        check(c is not None and len(c) >= 17 and c[0] == 20 and c[1:3] == b"\x34\x12" and c[6] & 0x02
+              and c[7:9] == b"\x34\x12" and c[9:17] == bytes([0x55, 0x44, 0x33, 0xFE, 0xFF, 0x22, 0x11, 0x00]),
+              "solum-stock radio: on channel 20 and their PAN, the gateway address as its second PAN")
+        ap = json.load(urllib.request.urlopen(req, timeout=5))["ap"]
+        check(ap.get("protocols") == ["openesl"] and ap.get("protocols_off") == ["solum-stock"],
+              "solum-stock radio: an old C6 as their radio has no second PAN, so they are off")
+        radio.features = 0x03
+        radio.hello(bytes([11]) + radio.cfg[1:])
+        radio.pump(3)
+        ap = json.load(urllib.request.urlopen(req, timeout=5))["ap"]
+        check(ap.get("protocols") == ["openesl", "solum-stock"] and "protocols_off" not in ap,
+              "solum-stock radio: an updated C6 serves them")
+        cfg = json.load(urllib.request.urlopen(urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/config", headers={"Authorization": "Bearer t"}), timeout=5))
+        check(cfg.get("channel") == 15, "solum-stock radio: the AP and its openESL tags stay on channel 15")
+        radio.rx(4, bytes([0x41, 0x88, 0x1C, 0x34, 0x12, 0xFF, 0xFF, 0xAF, 0x10, 0xE0, 0x01]) + b"\0\0")
+        radio.pump(1)
+        check(len(radio.tx) == 1 and radio.tx[0][0] == 0xFF and radio.tx[0][4:6] == b"\x34\x12",
+              "solum-stock radio: a SCAN on it gets a reply on it")
+        radio.rx(5, poll_psdu(0x00000000FAC70088))
+        radio.pump(1)
+        check(len(radio.tx) == 1, "solum-stock radio: an openESL frame on it is left alone")
+
+        # a stock 1.54" POLL on it: the store and the layouts from this thread, as the sim's
+        # openESL tags are served from the main thread at the same time
+        def stock_poll(job):
+            return (bytes([0x61, 0xCC, 1, 0x34, 0x12, 0x55, 0x44, 0x33, 0xFE, 0xFF, 0x22, 0x11, 0x00])
+                    + struct.pack("<Q", 0xC8BA94FF0206C70F)
+                    + bytes([0xAA, 0x85, 0x1F, 0x00, 0x50]) + struct.pack(">I", job) + bytes(23) + b"\0\0")
+        radio.rx(4, stock_poll(0xFFFFFFFF))
+        radio.pump(1)
+        check(len(radio.tx) == 2 and radio.tx[1][22] == 0xDE,
+              "solum-stock radio: a POLL from a stock tag without content gets nothing new")
+        r = urllib.request.urlopen(urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/tags/C8BA94FF0206C70F", method="PUT",
+            data=json.dumps({"layout": "price", "fields": ["Milk", "24.90", "NOK"]}).encode(),
+            headers={"Authorization": "Bearer t", "Content-Type": "application/json"}), timeout=5)
+        check(r.status == 200, "solum-stock radio: content for the stock tag is taken")
+        radio.rx(4, stock_poll(0xFFFFFFFF))
+        radio.pump(1)
+        burst = radio.tx[2:]
+        check(len(burst) > 1 and all(f[22] == 0xAD and f[4:6] == b"\x34\x12" for f in burst),
+              "solum-stock radio: with content, its POLL gets the image burst on their radio")
+        check(p.poll() is None, "solum-stock radio: the AP keeps running")
+    finally:
+        p.send_signal(signal.SIGTERM)
+        rc = p.wait(timeout=10)
+        log.close()
+        os.close(radio.master)
+        os.close(radio.slave)
+    check(rc == 0, "solum-stock radio: SIGTERM stops it cleanly")
+    with open(log_path) as lf:
+        text = lf.read()
+    check("channel 20 on a radio of their own" in text and "look on 20" not in text,
+          "solum-stock radio: logged as their own radio, no channel warning")
+
+    def refused(extra, why, what):
+        r = subprocess.run([binary, "--data", os.path.join(tmp, "stock-refused"), "--listen",
+                            f"127.0.0.1:{free_port()}", *extra], capture_output=True, timeout=20)
+        check(r.returncode == 2 and why.encode() in r.stderr, what)
+
+    refused(["--radio", SIM, "--solum-stock-radio", "uart:/dev/null"], "needs --solum-stock-pan",
+            "solum-stock radio: refused without --solum-stock-pan")
+    refused(["--radio", "uart:/dev/null", "--solum-stock-pan", "1234", "--solum-stock-radio", "uart:/dev/null"],
+            "another kind than --radio", "solum-stock radio: refused as the same kind as --radio")
+    refused(["--radio", SIM, "--solum-stock-pan", "1234", "--solum-stock-radio", "none"], "has to be a radio",
+            "solum-stock radio: none is refused")
+    refused(["--radio", SIM, "--solum-stock-pan", "1234", "--solum-stock-radio", "zigbee:x"], "no such radio",
+            "solum-stock radio: an unknown radio is refused")
 
 
 # ---- network radios (esl_nlink.h) ----
@@ -883,6 +973,7 @@ def main():
         test_uart_solum_stock(binary, tmp)
         test_uart_solum_stock_old_radio(binary, tmp)
         test_uart_solum_stock_same_pan(binary, tmp)
+        test_uart_solum_stock_own_radio(binary, tmp)
         test_ble_refused(binary, tmp)
         test_netradio(binary, tmp)
         test_netradio_only(binary, tmp)

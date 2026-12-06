@@ -89,6 +89,8 @@ typedef struct {
     char netradio[128];
     unsigned solum_stock_pan; /* 0: off */
     char solum_stock_gw[32];
+    char solum_stock_radio[256]; /* "": they share the AP's own radio */
+    unsigned solum_stock_channel;
     char ble[16];             /* "": off */
     char ble_tag[24];
     unsigned ble_auto_add;
@@ -113,7 +115,11 @@ static void usage(FILE *f)
             "                    (1234 as they come), next to the openESL tags: the radio needs a second\n"
             "                    PAN (a C6 on USB with radio firmware 1.0.1 or later); on an SPI modem,\n"
             "                    --pan set to it, and then only those tags.\n"
-            "                    Both kinds share the channel (off)\n"
+            "                    Both kinds share the channel, which has to be 20 for them (off)\n"
+            "  --solum-stock-radio SPEC  a radio of their own instead (uart:DEVICE, a C6 on USB with\n"
+            "                    radio firmware 1.0.1 or later), on --solum-stock-channel, so the\n"
+            "                    openESL tags stay where they are; not the same kind as --radio\n"
+            "  --solum-stock-channel N  that radio's channel (20, where they look)\n"
             "  --solum-stock-gw MAC  the gateway address those tags were attached to (default: one made at\n"
             "                    the first start, kept in DIR/solum-stock-gw)\n"
             "  --ble hciN        also serve Bluetooth tags with their maker's firmware (Gicisky 2.9\" BWRY)\n"
@@ -161,6 +167,10 @@ static bool set_opt(opts_t *o, const char *name, const char *val)
         return NUM(solum_stock_pan, 16, 1, 0xFFFE);
     if (!strcmp(name, "solum-stock-gw"))
         return STR(solum_stock_gw);
+    if (!strcmp(name, "solum-stock-radio"))
+        return STR(solum_stock_radio);
+    if (!strcmp(name, "solum-stock-channel"))
+        return NUM(solum_stock_channel, 10, 11, 26);
     if (!strcmp(name, "ble"))
         return STR(ble);
     if (!strcmp(name, "ble-tag"))
@@ -391,13 +401,18 @@ static void *housekeeping(void *arg)
 
 /* SoluM tags on their original firmware (--solum-stock-pan, esl_solum_stock.c), as
  * ap/main/radio.c does on the C6: their frames go to esl_solum_stock_handle first */
+#define ESL_SOLUM_STOCK_CHANNEL 20 /* where they look for their gateway */
 static esl_solum_stock_t solum_stock;
 static uint16_t solum_stock_pan; /* 0: off */
+/* the radio they are heard on: the AP's own, or one of their own (--solum-stock-radio) */
+static esl_link_t *stock_link = &ap.link;
+static esl_link_t stock_own_link;
+static volatile sig_atomic_t stock_radio_failed;
 
 /* esl_api_t.solum_stock_off: the radio's firmware has no second PAN (a C6 from before 1.0.1) */
 static bool solum_stock_off(void)
 {
-    return ap.link.no_pan2;
+    return stock_link->no_pan2;
 }
 
 static int hexval(char c)
@@ -466,6 +481,7 @@ static bool solum_stock_gw(const opts_t *o, uint8_t gw[8])
 }
 
 typedef struct {
+    esl_link_t *link;
     const esl_link_rx_t *req;
 } solum_stock_send_t;
 
@@ -482,35 +498,86 @@ static bool solum_stock_send(void *ctx, const uint8_t *psdu, size_t len)
     esl_link_rx_t req = *s->req;
     req.rx_us = ap_clock_us();
     req.ref = ESL_LINK_REF_NOW;
-    if (ap.link.send(&ap.link, tx, len + ESL_FCS_LEN, &req) != 0)
+    if (s->link->send(s->link, tx, len + ESL_FCS_LEN, &req) != 0)
         solum_stock.dropped++;
     return true;
 }
 
-/* A SoluM stock frame: answered (or a STATUS logged) and true, or false for esl_link_handle */
+/* A SoluM stock frame heard on stock_link: answered (or a STATUS logged) and true, or false
+ * for esl_link_handle */
 static bool solum_stock_frame(const esl_link_rx_t *f, uint64_t now)
 {
+    esl_link_t *l = stock_link;
     if (!solum_stock_pan || f->len <= ESL_FCS_LEN)
         return false;
     esl_solum_stock_frame_t sf;
     if (!esl_solum_stock_parse(f->psdu, f->len - ESL_FCS_LEN, &sf))
         return false;
     if (sf.msg == ESL_SOLUM_STOCK_MSG_STATUS) {
-        ap.link.stats.rx++;
+        l->stats.rx++;
         bool shown = esl_solum_stock_status(&solum_stock, &ap.store, &sf);
         ap_log("solum-stock: status job %08lX msg %02X code %02X%s", (unsigned long)sf.job, sf.status_msg, sf.code,
                shown ? " (shown)" : "");
         return true;
     }
-    solum_stock_send_t s = {f};
+    solum_stock_send_t s = {l, f};
     unsigned n = esl_solum_stock_handle(&solum_stock, &ap.store, &ap.layouts, solum_stock_pan, f->psdu,
                                         f->len - ESL_FCS_LEN, f->rssi, now, solum_stock_send, &s);
     if (!n)
         return false;
-    ap.link.stats.rx++;
-    ap.link.stats.replies += n;
+    l->stats.rx++;
+    l->stats.replies += n;
     ap_debug("solum-stock: answered with %u frame(s)", n);
     return true;
+}
+
+/* --solum-stock-radio: their own radio, in a thread of its own; frames of other tags on it
+ * (none should be there, on its channel and PAN) are left alone */
+static void *stock_radio_loop(void *arg)
+{
+    const radio_backend_t *b = arg;
+    while (!stop) {
+        esl_link_rx_t f;
+        int r = b->recv(&stock_own_link, &f, 200);
+        if (r < 0) {
+            ap_log("solum-stock: the radio %s failed", stock_own_link.name);
+            stock_radio_failed = 1;
+            stop = 1;
+            break;
+        }
+        if (r > 0 && !solum_stock_frame(&f, ap_now_ms()))
+            ap_debug("solum-stock: a frame on their radio that is not theirs, left alone");
+    }
+    return NULL;
+}
+
+static const radio_backend_t *find_backend(const char *spec, const char **arg)
+{
+    const char *colon = strchr(spec, ':');
+    size_t sl = colon ? (size_t)(colon - spec) : strlen(spec);
+    *arg = colon ? colon + 1 : "";
+    for (const radio_backend_t *const *p = backends; *p; p++)
+        if (strlen((*p)->scheme) == sl && !strncmp((*p)->scheme, spec, sl))
+            return *p;
+    return NULL;
+}
+
+/* Makes link (opened with backend b, started on its PAN link_pan) hear frames to the gateway's
+ * long address on the stock PAN: as a second PAN (a C6 on USB: on the same PAN too, as the C6
+ * keeps its own long address on the first), as its own address, or a modem that takes every
+ * frame to its PAN (spi-modem) on that PAN. 0, or -1 when it cannot. */
+static int stock_listen(esl_link_t *link, const radio_backend_t *b, uint16_t link_pan, const uint8_t gw[8])
+{
+    bool modem = b == &radio_spimodem || b == &radio_sim;
+    if (b == &radio_none)
+        return -1; /* network radios answer from their own cache: no stock tags there */
+    if (solum_stock_pan == link_pan && link->set_extended_addr)
+        return link->set_extended_addr(link, gw);
+    if (link->add_pan)
+        return link->add_pan(link, solum_stock_pan, gw);
+    if (solum_stock_pan == link_pan && modem)
+        return 0;
+    return -1;
 }
 
 static int radio_loop(const radio_backend_t *b)
@@ -527,7 +594,7 @@ static int radio_loop(const radio_backend_t *b)
             esl_radio_event_t ev;
             memset(&ev, 0, sizeof(ev));
             netradio_heard(f.psdu, f.len, now);
-            if (solum_stock_frame(&f, now))
+            if (stock_link == &ap.link && solum_stock_frame(&f, now))
                 continue;
             size_t n = esl_link_handle(&ap.link, &ap.store, &ap.layouts, ap.pan, &f, now, tx, &ev, ap_clock_us, NULL);
             if (ev.msg_type)
@@ -543,8 +610,12 @@ static int radio_loop(const radio_backend_t *b)
             if (ch) {
                 int err = ap.link.set_channel ? ap.link.set_channel(&ap.link, ch) : -1;
                 ap_log("moved to channel %u: %s", ch, err ? "failed" : "ok");
-                if (!err)
+                if (!err && solum_stock_pan && stock_link == &ap.link) {
                     solum_stock.channel = ch; /* the stream head names the channel */
+                    if (ch != ESL_SOLUM_STOCK_CHANNEL)
+                        ap_log("solum-stock: SoluM tags on their original firmware look on channel %u, not %u",
+                               ESL_SOLUM_STOCK_CHANNEL, ch);
+                }
             }
         }
     }
@@ -553,7 +624,13 @@ static int radio_loop(const radio_backend_t *b)
 
 int main(int argc, char **argv)
 {
-    static opts_t o = {"/var/lib/openesl", ":80", "", "", ESL_DEFAULT_CHANNEL, ESL_DEFAULT_PAN_ID, 0, AP_MAX_TAGS, "", 0, "", "", "", 1};
+    static opts_t o = {.data = "/var/lib/openesl",
+                       .listen = ":80",
+                       .channel = ESL_DEFAULT_CHANNEL,
+                       .pan = ESL_DEFAULT_PAN_ID,
+                       .max_tags = AP_MAX_TAGS,
+                       .solum_stock_channel = ESL_SOLUM_STOCK_CHANNEL,
+                       .ble_auto_add = 1};
     int rc = parse_args(&o, argc, argv);
     if (rc)
         return rc;
@@ -562,19 +639,29 @@ int main(int argc, char **argv)
     default_radio(&o);
 
     /* the radio backend */
-    const radio_backend_t *b = NULL;
-    const char *arg = strchr(o.radio, ':');
-    size_t sl = arg ? (size_t)(arg - o.radio) : strlen(o.radio);
-    for (const radio_backend_t *const *p = backends; *p; p++)
-        if (strlen((*p)->scheme) == sl && !strncmp((*p)->scheme, o.radio, sl))
-            b = *p;
+    const char *arg;
+    const radio_backend_t *b = find_backend(o.radio, &arg);
     if (!b) {
-        fprintf(stderr, "openesl-ap: no radio \"%.*s\"\n", (int)sl, o.radio);
+        fprintf(stderr, "openesl-ap: no radio \"%s\"\n", o.radio);
         usage(stderr);
         return 2;
     }
+    const char *sarg = "";
+    const radio_backend_t *sb = NULL; /* --solum-stock-radio */
+    if (o.solum_stock_radio[0]) {
+        sb = find_backend(o.solum_stock_radio, &sarg);
+        const char *why = !o.solum_stock_pan ? "needs --solum-stock-pan"
+                          : !sb              ? "no such radio"
+                          : sb == &radio_none ? "has to be a radio"
+                          : sb == b          ? "has to be another kind than --radio (one of each kind per program)"
+                                             : NULL;
+        if (why) {
+            fprintf(stderr, "openesl-ap: --solum-stock-radio %s: %s\n", o.solum_stock_radio, why);
+            return 2;
+        }
+    }
     bool own = b != &radio_none;
-    if (!own && !o.netradio[0]) {
+    if (!own && !o.netradio[0] && !sb) {
         fprintf(stderr, "openesl-ap: --radio none needs --netradio: without a radio of its own, network radios "
                         "are the only way to the tags\n");
         return 2;
@@ -591,7 +678,7 @@ int main(int argc, char **argv)
     ap.pan = (uint16_t)o.pan;
 
     memset(&ap.link, 0, sizeof(ap.link));
-    if (b->open(&ap.link, arg ? arg + 1 : "") != 0)
+    if (b->open(&ap.link, arg) != 0)
         return 1;
     esl_channel_state_t cs;
     esl_store_channel_state(&ap.store, 0, &cs);
@@ -607,31 +694,41 @@ int main(int argc, char **argv)
             fprintf(stderr, "openesl-ap: --solum-stock-pan: %s\n", mem ? "bad or unwritable gateway address" : "no memory");
             return 1;
         }
-        esl_solum_stock_init(&solum_stock, mem, gw, cs.channel);
         solum_stock_pan = (uint16_t)o.solum_stock_pan;
+        uint8_t stock_ch = cs.channel;
+        uint16_t link_pan = ap.pan;
+        if (sb) {
+            /* a radio of their own, on their channel and PAN: the openESL tags stay where they are */
+            stock_ch = (uint8_t)o.solum_stock_channel;
+            link_pan = solum_stock_pan;
+            memset(&stock_own_link, 0, sizeof(stock_own_link));
+            if (sb->open(&stock_own_link, sarg) != 0)
+                return 1;
+            if (stock_own_link.start(&stock_own_link, stock_ch, link_pan, ESL_AP_SHORT_ADDR, false) != 0) {
+                fprintf(stderr, "openesl-ap: --solum-stock-radio: the radio did not start\n");
+                return 1;
+            }
+            stock_link = &stock_own_link;
+        }
+        esl_solum_stock_init(&solum_stock, mem, gw, stock_ch);
         /* The tags address their frames to the gateway's long address after the scan, so the
-           radio has to answer to it: as a second PAN (a C6 on USB: on the same PAN too, as the
-           C6 keeps its own long address on the first), as its own address, or a modem that
-           takes every frame to its PAN (spi-modem) on the AP's PAN */
-        int err = -1;
-        bool modem = b == &radio_spimodem || b == &radio_sim;
-        if (!own)
-            err = -1; /* network radios answer from their own cache: no stock tags there */
-        else if (solum_stock_pan == ap.pan && ap.link.set_extended_addr)
-            err = ap.link.set_extended_addr(&ap.link, gw);
-        else if (ap.link.add_pan)
-            err = ap.link.add_pan(&ap.link, solum_stock_pan, gw);
-        else if (solum_stock_pan == ap.pan && modem)
-            err = 0;
-        if (err) {
+           radio has to answer to it */
+        if (stock_listen(stock_link, sb ? sb : b, link_pan, gw) != 0) {
+            bool modem = (sb ? sb : b) == &radio_spimodem;
             fprintf(stderr, "openesl-ap: --solum-stock-pan %04X: the radio %s cannot hear those tags%s\n", solum_stock_pan,
-                    own ? ap.link.name : "none",
-                    !own ? " (network radios do not serve them; use a C6 on USB, --radio uart:...)"
-                         : modem ? "; set --pan to it" : "; use a C6 on USB (--radio uart:...)");
+                    sb || own ? stock_link->name : "none",
+                    !sb && !own ? " (network radios do not serve them; give them a C6 on USB, --solum-stock-radio "
+                                  "uart:...)"
+                    : modem && !sb ? "; set --pan to it, or give them a C6 on USB (--solum-stock-radio uart:...)"
+                                   : "; use a C6 on USB (uart:...)");
             return 2;
         }
-        ap_log("solum-stock: on, PAN 0x%04X, gateway %02X%02X%02X%02X%02X%02X%02X%02X", solum_stock_pan, gw[7], gw[6],
-               gw[5], gw[4], gw[3], gw[2], gw[1], gw[0]);
+        if (!sb && stock_ch != ESL_SOLUM_STOCK_CHANNEL)
+            ap_log("solum-stock: the radio is on channel %u, but SoluM tags on their original firmware look on %u: "
+                   "move the AP there (Settings page), or give them a radio of their own (--solum-stock-radio)",
+                   stock_ch, ESL_SOLUM_STOCK_CHANNEL);
+        ap_log("solum-stock: on, PAN 0x%04X, channel %u%s, gateway %02X%02X%02X%02X%02X%02X%02X%02X", solum_stock_pan,
+               stock_ch, sb ? " on a radio of their own" : "", gw[7], gw[6], gw[5], gw[4], gw[3], gw[2], gw[1], gw[0]);
     }
 
     /* the API: as app_main, without WiFi or data sources */
@@ -684,10 +781,22 @@ int main(int argc, char **argv)
                cs.channel, ap.pan);
     pthread_t hk;
     bool hk_ok = pthread_create(&hk, NULL, housekeeping, NULL) == 0;
+    pthread_t sk;
+    bool sk_ok = sb && pthread_create(&sk, NULL, stock_radio_loop, (void *)sb) == 0;
+    if (sb && !sk_ok) {
+        fprintf(stderr, "openesl-ap: --solum-stock-radio: no thread\n");
+        stop = 1;
+    }
     rc = radio_loop(b);
     stop = 1;
     if (hk_ok)
         pthread_join(hk, NULL);
+    if (sk_ok)
+        pthread_join(sk, NULL);
+    if (sb && sb->close)
+        sb->close(&stock_own_link);
+    if (stock_radio_failed || (sb && !sk_ok))
+        rc = 1;
     if (o.ble[0])
         ble_stop();
     esl_store_save_seen(&ap.store);
