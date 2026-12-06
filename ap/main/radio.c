@@ -195,6 +195,13 @@ static bool solum_stock_ready;
    it next to the openESL PAN as a second interface (add_pan), or it is the AP's own PAN. */
 static uint16_t solum_stock_pan;
 
+bool radio_solum_stock_off(void)
+{
+    /* not started (no memory, or the radio cannot take the gateway address), or the radio's
+       firmware turned out to have no second PAN; both read without a lock, as bools */
+    return !solum_stock_ready || radio_link.no_pan2;
+}
+
 typedef struct {
     const esl_link_rx_t *req;
     unsigned sent;

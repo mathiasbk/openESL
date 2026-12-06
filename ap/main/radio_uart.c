@@ -144,9 +144,11 @@ static void on_hello(const esl_coproc_hello_t *h)
     if (!link.up)
         ESP_LOGI(TAG, "radio %u.%u up on channel %u, PAN 0x%04X", h->fw >> 8, h->fw & 0xFF,
                  cfg.channel, cfg.pan);
-    /* once, whenever a HELLO for our settings comes without it (an old radio echoes the flags) */
+    /* once, whenever a HELLO for our settings comes without it (an old radio echoes the flags);
+       radio_link.no_pan2 follows every HELLO, so a radio updated to firmware with it clears it */
+    radio_link.no_pan2 = (cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2);
     static bool warned_pan2;
-    if (!warned_pan2 && (cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2)) {
+    if (!warned_pan2 && radio_link.no_pan2) {
         warned_pan2 = true;
         ESP_LOGW(TAG, "the radio's firmware has no second PAN: SoluM stock-firmware tags are not heard "
                       "until it is updated (Firmware page)");
@@ -427,7 +429,7 @@ void radio_info(esl_sb_t *out)
     taskEXIT_CRITICAL(&hello_mux);
     esl_sb_printf(out, "{\"up\":%s", link.up ? "true" : "false");
     if (!heard) {
-        esl_sb_puts(out, ",\"version\":null,\"fw\":null,\"link\":null,\"ota\":false,\"display\":null}");
+        esl_sb_puts(out, ",\"version\":null,\"fw\":null,\"link\":null,\"ota\":false,\"display\":null,\"pan2\":null}");
         return;
     }
     esl_sb_puts(out, ",\"version\":");
@@ -438,7 +440,9 @@ void radio_info(esl_sb_t *out)
     bool v2 = h.version >= ESL_COPROC_VERSION_OTA;
     esl_sb_printf(out, ",\"fw\":\"%u.%u\",\"link\":%u,\"ota\":%s,\"display\":", h.fw >> 8, h.fw & 0xFF, h.version,
                   v2 ? "true" : "false");
-    esl_sb_puts(out, !v2 ? "null}" : h.features & ESL_COPROC_FEAT_DISPLAY ? "true}" : "false}");
+    esl_sb_puts(out, !v2 ? "null" : h.features & ESL_COPROC_FEAT_DISPLAY ? "true" : "false");
+    /* a second PAN (SoluM stock-firmware tags next to the openESL ones): from 1.0.1 */
+    esl_sb_puts(out, h.features & ESL_COPROC_FEAT_PAN2 ? ",\"pan2\":true}" : ",\"pan2\":false}");
 }
 
 /* ---- the link ---- */

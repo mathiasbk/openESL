@@ -394,6 +394,12 @@ static void *housekeeping(void *arg)
 static esl_solum_stock_t solum_stock;
 static uint16_t solum_stock_pan; /* 0: off */
 
+/* esl_api_t.solum_stock_off: the radio's firmware has no second PAN (a C6 from before 1.0.1) */
+static bool solum_stock_off(void)
+{
+    return ap.link.no_pan2;
+}
+
 static int hexval(char c)
 {
     if (c >= '0' && c <= '9')
@@ -644,6 +650,8 @@ int main(int argc, char **argv)
     snprintf(protocols, sizeof(protocols), "openesl%s%s", solum_stock_pan ? ",solum-stock" : "",
              o.ble[0] ? ",gicisky" : "");
     ap.api.protocols = protocols;
+    if (solum_stock_pan)
+        ap.api.solum_stock_off = solum_stock_off;
     ap.api.layouts = &ap.layouts;
     ap.api.reset_reason = "poweron";
     ap.api.sched = &ap.sched;

@@ -128,6 +128,7 @@ class FakeRadio:
         self.configs = 0
         self.silent = False
         self.tx = []
+        self.features = None   # None: a HELLO from before link v2; else its features byte
 
     def pump(self, timeout):
         end = time.time() + timeout
@@ -153,6 +154,8 @@ class FakeRadio:
                     self.configs += 1
                 if typ in (0x01, 0x02) and self.cfg and not self.silent:  # PING, CONFIG -> HELLO
                     hello = bytes([2, 1]) + struct.pack("<H", 0x0101) + bytes(range(8)) + self.cfg
+                    if self.features is not None:   # link v2: app version, features
+                        hello += b"1.0.1".ljust(32, b"\0") + bytes([self.features])
                     os.write(self.master, coproc_frame(0x81, hello))
                 if typ == 0x03:                       # TX: ref + PSDU
                     self.tx.append(payload)
@@ -239,6 +242,7 @@ def test_uart(binary, tmp):
 def test_uart_solum_stock(binary, tmp):
     """--solum-stock-pan: the radio gets a second PAN, and a stock tag's SCAN on it is answered"""
     radio = FakeRadio()
+    radio.features = 0x02   # ESL_COPROC_FEAT_PAN2: radio firmware 1.0.1 and newer
     data = os.path.join(tmp, "uart-stock")
     port = free_port()
     log = open(os.path.join(tmp, "uart-stock.log"), "ab")
@@ -255,6 +259,7 @@ def test_uart_solum_stock(binary, tmp):
         req = urllib.request.Request(f"http://127.0.0.1:{port}/api/tags", headers={"Authorization": "Bearer t"})
         ap = json.load(urllib.request.urlopen(req, timeout=5))["ap"]
         check(ap.get("protocols") == ["openesl", "solum-stock"], "solum-stock: GET /api/tags lists both protocols")
+        check("protocols_off" not in ap, "solum-stock: with a second PAN on the radio nothing is off")
         radio.rx(4, bytes([0x41, 0x88, 0x1C, 0x34, 0x12, 0xFF, 0xFF, 0xAF, 0x10, 0xE0, 0x01]) + b"\0\0")
         radio.pump(1)
         check(len(radio.tx) == 1 and radio.tx[0][0] == 0xFF and radio.tx[0][4:6] == b"\x34\x12",
@@ -268,6 +273,42 @@ def test_uart_solum_stock(binary, tmp):
         log.close()
         os.close(radio.master)
         os.close(radio.slave)
+
+
+def test_uart_solum_stock_old_radio(binary, tmp):
+    """--solum-stock-pan with radio firmware from before 1.0.1 (no second PAN in its HELLO, #493):
+    solum-stock is not listed as served, but as off, until the radio says it has one"""
+    radio = FakeRadio()
+    data = os.path.join(tmp, "uart-stock-old")
+    port = free_port()
+    log = open(os.path.join(tmp, "uart-stock-old.log"), "ab")
+    p = subprocess.Popen([binary, "--data", data, "--listen", f"127.0.0.1:{port}", "--radio", "uart:" + radio.path,
+                          "--channel", "20", "--token", "t", "--solum-stock-pan", "1234",
+                          "--solum-stock-gw", "00:11:22:FF:FE:33:44:55"], stdout=log, stderr=log)
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/tags", headers={"Authorization": "Bearer t"})
+    try:
+        for features, what in ((None, "a link v1 radio"), (0x01, "a link v2 radio without it")):
+            radio.features = features
+            if radio.cfg:
+                radio.hello(bytes([11]) + radio.cfg[1:])  # restarted with other settings: CONFIG again
+            radio.pump(3)
+            ap = json.load(urllib.request.urlopen(req, timeout=5))["ap"]
+            check(ap.get("protocols") == ["openesl"] and ap.get("protocols_off") == ["solum-stock"],
+                  f"solum-stock: {what} has no second PAN, so solum-stock is off, not served")
+        radio.features = 0x03                            # updated: display + PAN2
+        radio.hello(bytes([11]) + radio.cfg[1:])
+        radio.pump(3)
+        ap = json.load(urllib.request.urlopen(req, timeout=5))["ap"]
+        check(ap.get("protocols") == ["openesl", "solum-stock"] and "protocols_off" not in ap,
+              "solum-stock: once the radio has a second PAN it is listed again")
+    finally:
+        p.send_signal(signal.SIGTERM)
+        p.wait(timeout=10)
+        log.close()
+        os.close(radio.master)
+        os.close(radio.slave)
+    with open(os.path.join(tmp, "uart-stock-old.log")) as lf:
+        check(lf.read().count("has no second PAN") == 1, "solum-stock: the old radio is warned about once")
 
 
 def test_uart_solum_stock_same_pan(binary, tmp):
@@ -840,6 +881,7 @@ def main():
 
         test_uart(binary, tmp)
         test_uart_solum_stock(binary, tmp)
+        test_uart_solum_stock_old_radio(binary, tmp)
         test_uart_solum_stock_same_pan(binary, tmp)
         test_ble_refused(binary, tmp)
         test_netradio(binary, tmp)

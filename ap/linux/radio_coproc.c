@@ -45,6 +45,7 @@ static struct {
     int64_t last_heard_us, last_ping_us, last_read_us, last_stats_us, last_open_us;
     int64_t down_since_us, last_reset_us; /* the link down (or the port opened) since; the last reset */
     unsigned lost, resent;     /* from TX_DONE, counted into the link's stats at the next send() */
+    esl_link_t *link;          /* the link co_open() filled in (its no_pan2) */
 } co = {.fd = -1};
 
 static void port_send(const uint8_t *f, size_t n)
@@ -98,9 +99,11 @@ static void on_hello(const esl_coproc_hello_t *h)
     if (!co.up)
         ap_log("radio %u.%u up on channel %u, PAN 0x%04X, %d dBm", h->fw >> 8, h->fw & 0xFF, co.cfg.channel,
                co.cfg.pan, co.cfg.tx_power);
-    /* once, whenever a HELLO for our settings comes without it (an old radio echoes the flags) */
+    /* once, whenever a HELLO for our settings comes without it (an old radio echoes the flags);
+       the link's no_pan2 follows every HELLO, so a radio updated to firmware with it clears it */
+    co.link->no_pan2 = (co.cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2);
     static bool warned_pan2;
-    if (!warned_pan2 && (co.cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2)) {
+    if (!warned_pan2 && co.link->no_pan2) {
         warned_pan2 = true;
         ap_log("the radio's firmware has no second PAN: SoluM stock-firmware tags are not heard until it is "
                "updated (the radio's c6-usb image)");
@@ -405,6 +408,7 @@ static int co_open(esl_link_t *l, const char *arg)
     l->set_tx_power = co_set_tx_power;
     l->add_pan = co_add_pan;
     l->ctx = &co;
+    co.link = l;
     return 0;
 }
 

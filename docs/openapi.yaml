@@ -2236,6 +2236,11 @@ components:
           items: { type: string }
           description: "The tag protocols this AP's firmware speaks (`protocols` in its board.json, `ap/protocols.json`): `openesl` (tags with openESL's firmware, over 802.15.4), `solum-stock` (SoluM tags on their original firmware), `gicisky` (Gicisky Bluetooth tags). Empty on a sniffer. Later firmware can add ids, so a client skips one it does not know. Not sent by firmware 1.0.0 and older"
           example: [openesl]
+        protocols_off:
+          type: array
+          items: { type: string }
+          description: "Protocols the firmware has but the radio cannot serve now, so they are left out of `protocols`. Today only `solum-stock`: the radio's firmware has no second PAN (a C6 radio from before 1.0.1; update the radio to serve those tags). Not sent when nothing is off, nor by firmware 1.0.0 and older"
+          example: [solum-stock]
         uptime_s: { type: integer, minimum: 0, description: Seconds since the AP started }
         radio:
           type: object
@@ -2865,7 +2870,8 @@ components:
         link: { type: [integer, "null"], description: "The link version the radio speaks (2: firmware over the cable); `null` before the AP heard it" }
         ota: { type: boolean, description: "The radio takes new firmware through `POST /api/ota`; false: only over USB" }
         display: { type: [boolean, "null"], description: "The radio has the 0.96\" screen (the -lcd image); `null` when it does not say" }
-      example: { up: true, version: 0.8.2, fw: "1.1", link: 2, ota: true, display: false }
+        pan2: { type: [boolean, "null"], description: "The radio's firmware has a second PAN, which SoluM tags on their original firmware need (radio firmware 1.0.1 and newer); `null` before the AP heard it. Not sent by firmware 1.0.0 and older" }
+      example: { up: true, version: 0.8.2, fw: "1.1", link: 2, ota: true, display: false, pan2: false }
 
     OtaReply:
       type: object
