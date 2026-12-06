@@ -58,3 +58,8 @@ An input is not stored. The file says how to make it, and gives its SHA-256 as `
   "FEF2", "data": hex}` is a write to that characteristic (with a response, as the AP does);
   `{"wait": "FEF1", "prefix": hex}` is waiting for a notification on FEF1 that starts with
   those bytes. The central disconnects after the last step; the tag then refreshes its screen.
+
+  The steps start once the link is set up, which the file does not hold: the AP asks for an
+  ATT MTU of at least 247 (a chunk write is 244 bytes), finds `FEF1` and `FEF2` by UUID and
+  enables notifications on `FEF1`, then on `FEF2` when it has a CCCD, as the maker's app does
+  (`ap/main/ble.c`, [docs/gicisky-296-bwry.md](../../../docs/gicisky-296-bwry.md)).
