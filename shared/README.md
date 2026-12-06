@@ -44,6 +44,13 @@ the templates that have no variant for it yet, as a to-do for the model's pull r
 
 ## Test vectors: `test-vectors/`
 
-What the AP's code sends to a tag with its maker's firmware, for other implementations of the
-same protocol to check themselves against. Written by `make -C ap/test vectors`, checked by CI;
-see [ap/test/vectors/README.md](../ap/test/vectors/README.md). Do not edit them by hand.
+Bytes that two implementations of the same thing must agree on; see
+[test-vectors/README.md](test-vectors/README.md).
+
+- `gicisky-29-bwry.json`: what the AP's code sends to a tag with its maker's firmware, for other
+  implementations of the same protocol to check themselves against. Written by
+  `make -C ap/test vectors`, checked by CI; see [ap/test/vectors/README.md](../ap/test/vectors/README.md).
+  Do not edit it by hand.
+- `zbs-flasher.json` and `ap-serial.json`: kept by hand. The flash-tui and the web page's Flash
+  tag, and esl-client and the web page's USB connection to an AP, run the same cases, so the
+  Python tools and their JavaScript ports cannot drift apart.

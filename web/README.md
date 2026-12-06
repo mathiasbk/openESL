@@ -18,12 +18,14 @@ node --test web/test/*.test.mjs
 cd web/dist && python -m http.server    # http://localhost:8000
 ```
 
-Some modules are ports of Python tools. Keep them in step with the originals:
+Some modules are ports of Python tools. Keep them in step with the originals. Both sides run
+the same test vectors ([shared/test-vectors/](../shared/test-vectors/README.md)), so a change on
+one side only fails a test: change the vector and both sides together.
 
-| Port | Original | Test |
-|---|---|---|
-| `js/zbs.js`, `js/tagflash.js` | `tools/flash-tui/zbs_proto.py`, `workflow.py` | `test/tagflash.test.mjs`, against a simulated ZBS_Flasher (`test/fake_flasher.mjs`, a port of `fake_flasher.py`) |
-| `js/apserial.js` | `SerialClient` in `tools/esl-client/esl_client.py` | `test/apserial.test.mjs`, against a fake AP with log lines in the stream |
+| Port | Original | Test | Shared vectors |
+|---|---|---|---|
+| `js/zbs.js`, `js/tagflash.js` | `tools/flash-tui/zbs_proto.py`, `workflow.py` | `test/tagflash.test.mjs`, against a simulated ZBS_Flasher (`test/fake_flasher.mjs`, a port of `fake_flasher.py`) | `zbs-flasher.json`: `test/tagflash_vectors.test.mjs` and `tools/flash-tui/tests/test_vectors.py` |
+| `js/apserial.js` | `SerialClient` in `tools/esl-client/esl_client.py` | `test/apserial.test.mjs`, against a fake AP with log lines in the stream | `ap-serial.json`: `test/apserial_vectors.test.mjs` and `SerialVectorTest` in `tools/esl-client/test_esl_client.py` |
 
 ## The tabs
 

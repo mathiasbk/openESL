@@ -29,7 +29,7 @@ If an earlier build wiped the tag's MAC, the page asks for the barcode on its st
 
 ## From the terminal
 
-[flash-tui](https://github.com/mathiasbk/openESL/blob/master/tools/flash-tui/README.md) does the same steps in a terminal, with auto-detect: it flashes as soon as a tag answers in the jig.
+[flash-tui](https://github.com/mathiasbk/openESL/blob/master/tools/flash-tui/README.md) does the same steps in a terminal, with auto-detect: it flashes as soon as a tag answers in the jig. It is meant for flashing many tags in a row; for a few tags, this page is enough. Both are tested against the same cases, so they do the same thing to a tag.
 
 ```sh
 python tools/flash-tui/flash_tui.py

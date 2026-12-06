@@ -462,12 +462,19 @@ class SerialClient(Client):
                 while True:
                     line = self._readline(end)
                     i = line.find(prefix)
-                    if i >= 0:
+                    if i < 0:
+                        continue
+                    head = line[i + len(prefix):].split(b" ", 2)
+                    # A log line with "@ESL <seq> " in it but no status and length after
+                    # (an echo of the request, say) is skipped, as js/apserial.js does
+                    try:
+                        status, length = int(head[0]), head[1]
+                        more = length.endswith(b"+")
+                        length = int(length.rstrip(b"+"))
+                    except (ValueError, IndexError):
+                        continue
+                    if length >= 0:
                         break
-                head = line[i + len(prefix):].split(b" ", 2)
-                status, length = int(head[0]), head[1]
-                more = length.endswith(b"+")
-                length = int(length.rstrip(b"+"))
                 # The body may contain newlines: take exactly length bytes
                 payload = (head[2] if len(head) > 2 else b"")
                 if len(payload) < length + 1:
