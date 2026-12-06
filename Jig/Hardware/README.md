@@ -4,7 +4,7 @@ The jig holds one tag at a time with pogo pins on its debug pads. It is made for
 
 ## ZBS_Flasher
 
-The D1 mini needs ZBS_Flasher built with OpenESL's pin settings, and a transistor switch for the label's power. The wiki page [Building the flasher](https://github.com/mathiasbk/openESL/wiki/Building-the-flasher) has the wiring, the settings and how to test it.
+The D1 mini needs ZBS_Flasher built with OpenESL's pin settings, and a transistor switch for the tag's power. The wiki page [Building the flasher](https://github.com/mathiasbk/openESL/wiki/Building-the-flasher) has the wiring, the settings and how to test it.
 
 ## BOM
 

@@ -12,9 +12,9 @@ The last step shows the AP's address and opens its dashboard. The page always fl
 
 ## Flashing again without losing anything
 
-The AP stores its labels, layouts, WiFi and token in flash (NVS). How you flash decides whether they survive:
+The AP stores its tags, layouts, WiFi and token in flash (NVS). How you flash decides whether they survive:
 
-| Way | Labels, layouts, WiFi, token |
+| Way | Tags, layouts, WiFi, token |
 |---|---|
 | Flash AP tab, on an AP that runs OpenESL | **kept** |
 | Over the air (Dashboard, or `esl-client ota ...-ota.bin`) | **kept** |

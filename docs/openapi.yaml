@@ -2870,7 +2870,7 @@ components:
         link: { type: [integer, "null"], description: "The link version the radio speaks (2: firmware over the cable); `null` before the AP heard it" }
         ota: { type: boolean, description: "The radio takes new firmware through `POST /api/ota`; false: only over USB" }
         display: { type: [boolean, "null"], description: "The radio has the 0.96\" screen (the -lcd image); `null` when it does not say" }
-        pan2: { type: [boolean, "null"], description: "The radio's firmware has a second PAN, which SoluM labels on their original firmware need (radio firmware 1.0.1 and newer); `null` before the AP heard it. Not sent by firmware 1.0.0 and older" }
+        pan2: { type: [boolean, "null"], description: "The radio's firmware has a second PAN, which SoluM tags on their original firmware need (radio firmware 1.0.1 and newer); `null` before the AP heard it. Not sent by firmware 1.0.0 and older" }
       example: { up: true, version: 0.8.2, fw: "1.1", link: 2, ota: true, display: false, pan2: false }
 
     OtaReply:

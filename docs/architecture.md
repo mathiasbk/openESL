@@ -33,7 +33,7 @@ Worst case from change to finished screen: about 1.5 minutes (60 s poll + drawin
 - The tag draws only its start-up and "No AP found" screens, and the small "no AP" mark over the AP's image, itself.
 
 ### Layout from the design tool (requirement G7)
-- A designer makes the screen design in the label designer on the web page (`web/`, the Design tab), which can also send the file straight to the AP. It is one JSON layout file per tag model with up to 16 named layouts: up to 16 fields, positions, fonts, colours, alignment, fixed texts and one barcode, with up to 32 text lines and 20 boxes per screen ([protocol.md](protocol.md) part 3).
+- A designer makes the screen design in the tag designer on the web page (`web/`, the Design tab), which can also send the file straight to the AP. It is one JSON layout file per tag model with up to 16 named layouts: up to 16 fields, positions, fonts, colours, alignment, fixed texts and one barcode, with up to 32 text lines and 20 boxes per screen ([protocol.md](protocol.md) part 3).
 - Flow: layout file → AP (`PUT /api/layouts/{model}`) → the AP checks it against the model and compiles it to a compact binary (14 bytes per element, at most 2048 bytes) → `esl_render.c` draws from it. The file never goes to the tags; they get the picture ([protocol.md](protocol.md) part 1, "Image transfer").
 - **Conversion on the AP**, not on the PC: clients upload the same JSON the tool makes, and the AP can answer `422` with the exact place of an error. The designer on the web page and the previews on the PC (`tag/tools/render_host.py`) run the AP's compiler and drawing code, so they show exactly what a tag gets.
 - `layout` in `PUT /api/tags` is `price`, `text` or a layout name from the file. The AP stores the name and looks it up in the file for each tag's model when it draws the screen; the same name can exist in both models' files.
@@ -48,7 +48,7 @@ Worst case from change to finished screen: about 1.5 minutes (60 s poll + drawin
 - The 1.54" display controller is confirmed on hardware. Neither tag has red.
 
 ### Tags still on the vendor's firmware (a second protocol)
-- Some SoluM labels in the field still run the vendor's own firmware and never speak the openESL protocol. The AP can answer them too: `esl_solum_stock` recognises their frames and replies in the vendor's own image format, so the store, the layouts, the drawing, the API and the dashboard are unchanged. It is off by default (`ESL_SOLUM_STOCK_TAGS`) and never writes to a tag, only answers the frames a tag sends. Such a tag keeps the vendor's own PAN, which the radio hears as a second PAN next to openESL's (multi-PAN), on the AP's channel. This is one vendor's protocol: another brand's factory firmware needs its own handler next to it ([ap/README.md](../ap/README.md), "SoluM stock-firmware tags").
+- Some SoluM tags in the field still run the vendor's own firmware and never speak the openESL protocol. The AP can answer them too: `esl_solum_stock` recognises their frames and replies in the vendor's own image format, so the store, the layouts, the drawing, the API and the dashboard are unchanged. It is off by default (`ESL_SOLUM_STOCK_TAGS`) and never writes to a tag, only answers the frames a tag sends. Such a tag keeps the vendor's own PAN, which the radio hears as a second PAN next to openESL's (multi-PAN), on the AP's channel. This is one vendor's protocol: another brand's factory firmware needs its own handler next to it ([ap/README.md](../ap/README.md), "SoluM stock-firmware tags").
 
 ### The tag initiates all communication
 - The tag has its radio off almost all the time. It can only receive for the few milliseconds after it has sent something itself.
@@ -73,8 +73,8 @@ openesl/
     Makefile
     src/          main.c  app.c  proto.c  image.c  epd.c  status.c  draw.c  font.c  ota.c  hal/…
     fonts/        generated font tables + licence file for the source font
-    designs/      label designs (JSON)
-    tools/        build script, font generator, label design tool (Python)
+    designs/      tag designs (JSON)
+    tools/        build script, font generator, tag design tool (Python)
   ap/             ESP-IDF project for ESP32-C6
     components/esl_core/  plain C core (content, drawing, protocol, store, API), tested on the PC
     main/         ESP-IDF glue: WiFi and setup network, HTTP server, API over USB, radio, NVS,
@@ -83,7 +83,7 @@ openesl/
     proto.h       shared packet definitions, used by both tag and AP
   sim/            tag firmware and AP core together on the PC, end-to-end tests in CI
   tools/          esl-client (example client), flash-tui (flashing in a jig), wemos-debug, power-budget
-  web/            the web page: label designer, flashers, setup guide, API docs
+  web/            the web page: tag designer, flashers, setup guide, API docs
   docs/           these documents
 ```
 

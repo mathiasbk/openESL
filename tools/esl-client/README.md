@@ -150,4 +150,4 @@ Not in it: the WiFi (its password cannot be read) and the token.
 
 ## Other
 
-- `mac 020663461013 [--model 2.9|1.54]` prints the MAC of the tag whose label shows that number under the barcode (both sizes without `--model`). It needs no AP; the rule is in [docs/tag-firmware.md](../../docs/tag-firmware.md), "Tag identity".
+- `mac 020663461013 [--model 2.9|1.54]` prints the MAC of the tag that shows that number under its barcode (both sizes without `--model`). It needs no AP; the rule is in [docs/tag-firmware.md](../../docs/tag-firmware.md), "Tag identity".
