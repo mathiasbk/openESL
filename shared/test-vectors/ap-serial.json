@@ -1,0 +1,18 @@
+{
+  "about": "Shared test vectors for the two clients of the AP's API over its USB port: SerialClient in tools/esl-client/esl_client.py and js/apserial.js. Each case is one request on a fresh connection (seq 1). See shared/test-vectors/README.md.",
+  "cases": [
+    {"name": "GET with log lines before and after the reply", "request": {"method": "GET", "path": "/api/wifi", "body": ""}, "host": "@ESL 1 GET /api/wifi 0\n", "ap": "I (123) wifi: scan: 1 networks\n@ESL 1 200 14 {\"mode\":\"sta\"}\nI (130) more log\n", "result": {"status": 200, "body": "{\"mode\":\"sta\"}"}},
+    {"name": "PUT with a body; the reply holds newlines and UTF-8", "request": {"method": "PUT", "path": "/api/wifi", "body": "{\"ssid\":\"Kjøkken ✓\"}"}, "host": "@ESL 1 PUT /api/wifi 23\n{\"ssid\":\"Kjøkken ✓\"}", "ap": "@ESL 1 200 27 {\n \"ssid\": \"Kjøkken ✓\"\n}\n", "result": {"status": 200, "body": "{\n \"ssid\": \"Kjøkken ✓\"\n}"}},
+    {"name": "a long reply in pieces, with log lines between them", "request": {"method": "GET", "path": "/api/tags", "body": ""}, "host": "@ESL 1 GET /api/tags 0\n", "ap": "@ESL 1 200 6+ {\"tags\nI (200) radio: poll 0000020663463415\n@ESL 1 200 5+ \":[1,\nW (201) log\n@ESL 1 200 3 2]}\n", "result": {"status": 200, "body": "{\"tags\":[1,2]}"}},
+    {"name": "an empty reply", "request": {"method": "DELETE", "path": "/api/tags/0000020663463415", "body": ""}, "host": "@ESL 1 DELETE /api/tags/0000020663463415 0\n", "ap": "@ESL 1 204 0 \n", "result": {"status": 204, "body": ""}},
+    {"name": "an error status is a reply, not a failure", "request": {"method": "GET", "path": "/api/nope", "body": ""}, "host": "@ESL 1 GET /api/nope 0\n", "ap": "@ESL 1 404 21 {\"error\":\"not found\"}\n", "result": {"status": 404, "body": "{\"error\":\"not found\"}"}},
+    {"name": "a reply to another request is skipped", "request": {"method": "GET", "path": "/api/wifi", "body": ""}, "host": "@ESL 1 GET /api/wifi 0\n", "ap": "@ESL 7 200 2 {}\n@ESL 11 200 2 []\n@ESL 1 200 4 true\n", "result": {"status": 200, "body": "true"}},
+    {"name": "the header after log text on the same line", "request": {"method": "GET", "path": "/api/wifi", "body": ""}, "host": "@ESL 1 GET /api/wifi 0\n", "ap": "I (99) half a log line@ESL 1 200 2 {}\n", "result": {"status": 200, "body": "{}"}},
+    {"name": "a log line that echoes the request is skipped", "request": {"method": "GET", "path": "/api/wifi", "body": ""}, "host": "@ESL 1 GET /api/wifi 0\n", "ap": "W (5) serial_api: @ESL 1 GET /api/wifi 0\n@ESL 1 200 2 {}\n", "result": {"status": 200, "body": "{}"}},
+    {"name": "a log line cut after the sequence number is skipped", "request": {"method": "GET", "path": "/api/wifi", "body": ""}, "host": "@ESL 1 GET /api/wifi 0\n", "ap": "W (5) serial_api: @ESL 1 \n@ESL 1 200 2 {}\n", "result": {"status": 200, "body": "{}"}},
+    {"name": "a header with an empty field is skipped", "request": {"method": "GET", "path": "/api/wifi", "body": ""}, "host": "@ESL 1 GET /api/wifi 0\n", "ap": "W (5) x: @ESL 1  200 2 \n@ESL 1 200 2 {}\n", "result": {"status": 200, "body": "{}"}},
+    {"name": "no answer", "request": {"method": "GET", "path": "/api/wifi", "body": ""}, "host": "@ESL 1 GET /api/wifi 0\n", "ap": "I (1) only log\n", "error": "no_answer"},
+    {"name": "the reply stops in its body", "request": {"method": "GET", "path": "/api/wifi", "body": ""}, "host": "@ESL 1 GET /api/wifi 0\n", "ap": "@ESL 1 200 40 {\"mode\":\n", "error": "no_answer"},
+    {"name": "the last piece never comes", "request": {"method": "GET", "path": "/api/tags", "body": ""}, "host": "@ESL 1 GET /api/tags 0\n", "ap": "@ESL 1 200 2+ {}\n", "error": "no_answer"}
+  ]
+}

@@ -6,3 +6,6 @@ sim/reference/*.crc text eol=lf
 # shared/test-vectors/*.json are written by make -C ap/test vectors (ap/test/vectors/README.md);
 # make -C ap/test compares them byte for byte, so a Windows checkout must keep LF
 shared/test-vectors/*.json text eol=lf linguist-generated=true
+# these two are kept by hand (shared/test-vectors/README.md): show them in diffs
+shared/test-vectors/zbs-flasher.json -linguist-generated
+shared/test-vectors/ap-serial.json -linguist-generated

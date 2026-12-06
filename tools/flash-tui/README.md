@@ -7,6 +7,13 @@ For each tag it reads the MAC, saves a backup of the stock flash (first time onl
 OpenESL firmware and verifies it by reading it back. Every tag goes into a table on screen and a
 line in `backup/flash_log.csv` (the `backup/` folder at the repo root, which git ignores; `--backup-dir` changes it).
 
+The web page's [Flash tag](https://mathiasbk.github.io/openESL/) does the same job, one tag at a time
+in the browser, and is what most people use. flash-tui is for a batch at a desk: auto-detect
+flashes each tag as it goes into the jig, and the backups and log are plain files. It is kept, and
+the web page is a port of it (`web/js/zbs.js`, `web/js/tagflash.js`): both run the same test
+vectors ([shared/test-vectors/](../../shared/test-vectors/README.md)), so a change to the job is
+made in both.
+
 Needs Python 3 with `textual`, `pyserial` and `rich` (`pip install --user -r tools/dev/requirements.txt`). Works in a normal terminal.
 
 ```sh
@@ -111,7 +118,9 @@ python -m unittest discover -s tests -v
 ```
 
 No test opens a real serial port (`tests/helpers.py` makes that fail) or touches real hardware.
-The TUI tests drive the app headless with Textual's pilot.
+The TUI tests drive the app headless with Textual's pilot. `tests/test_vectors.py` runs the cases
+in `shared/test-vectors/zbs-flasher.json`, which the web page's tests run too. CI runs all of them
+(`python tools/check.py flash-tui` locally).
 
 ## The ZBS_Flasher protocol
 
