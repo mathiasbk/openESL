@@ -1,6 +1,6 @@
 # Developer documentation
 
-OpenESL is open firmware for electronic shelf labels: the tag firmware (ZBS243), the access point (ESP32-C6 and other ESP32 boards), a web page, and tools. All code is written from scratch for this project.
+OpenESL is open firmware for e-paper price tags (electronic shelf labels): the tag firmware (ZBS243), the access point (ESP32-C6 and other ESP32 boards), a web page, and tools. All code is written from scratch for this project.
 
 This folder is for developers. To **use** OpenESL, read the [wiki](https://github.com/mathiasbk/openESL/wiki) instead.
 

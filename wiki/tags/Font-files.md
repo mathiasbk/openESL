@@ -1,8 +1,8 @@
 # Font files
 
-The AP draws text with six built-in fonts: `small` (17 px), `text20` (20 px), `medium` (24 px), and for prices `mid` (36 px), `price44` (44 px) and `large` (52 px), which only have digits and ` ,-.:`. When you need another size, or a price font with letters, you can add a **font file** to the AP. No new firmware is needed, and nothing changes on the labels: the AP draws the image and the label only shows it.
+The AP draws text with six built-in fonts: `small` (17 px), `text20` (20 px), `medium` (24 px), and for prices `mid` (36 px), `price44` (44 px) and `large` (52 px), which only have digits and ` ,-.:`. When you need another size, or a price font with letters, you can add a **font file** to the AP. No new firmware is needed, and nothing changes on the tags: the AP draws the image and the tag only shows it.
 
-Needs an AP and a web page from the release that has font files (`GET /api/fonts` answers on the AP). Upgrade the AP before a layout uses a font file: an older AP firmware skips a layout file that names one (its labels keep what they show until it is back).
+Needs an AP and a web page from the release that has font files (`GET /api/fonts` answers on the AP). Upgrade the AP before a layout uses a font file: an older AP firmware skips a layout file that names one (its tags keep what they show until it is back).
 
 ## Make a font file
 
@@ -13,9 +13,9 @@ In the dashboard, open **Layouts** and press **Make a font…** under *Font file
 3. Pick the **weight** and the **height** in pixels: the letter size follows from the height, or set it yourself.
 4. Pick the **characters**: all of Latin-1 (æøå, é, ü …), only prices (`0-9 , - . :`), or the characters you write. Fewer characters make a smaller file.
 
-The preview shows your sample text pixel for pixel as the label will. It also says when tall letters such as `Å` are cut at the top (as in the built-in fonts; make it taller or the letters smaller if that matters). **Send to the AP** puts it on the AP; **Save the font file** keeps a copy (JSON) you can add to another AP with **Add a font file…**.
+The preview shows your sample text pixel for pixel as the tag will. It also says when tall letters such as `Å` are cut at the top (as in the built-in fonts; make it taller or the letters smaller if that matters). **Send to the AP** puts it on the AP; **Save the font file** keeps a copy (JSON) you can add to another AP with **Add a font file…**.
 
-Use a font whose licence lets you do this. Fonts from Google Fonts, such as Inter (in `tag/fonts/src`), are under the SIL Open Font License. Once it is on the AP the font is fixed pixels: the AP and the labels draw it the same, whichever computer made it.
+Use a font whose licence lets you do this. Fonts from Google Fonts, such as Inter (in `tag/fonts/src`), are under the SIL Open Font License. Once it is on the AP the font is fixed pixels: the AP and the tags draw it the same, whichever computer made it.
 
 ### With Python
 
@@ -42,10 +42,10 @@ The AP holds up to 8 font files of 32 KB together, kept across restarts and upda
 
 ## Use it in a layout
 
-In the [Label designer](Label-designer), connect to your AP: its font files are then in the font lists next to the built-in fonts, and the preview draws with them. In a layout file, name the font in `fonts` like a built-in one: `"fonts": ["text28", "medium"]`.
+In the [Tag designer](Tag-designer), connect to your AP: its font files are then in the font lists next to the built-in fonts, and the preview draws with them. In a layout file, name the font in `fonts` like a built-in one: `"fonts": ["text28", "medium"]`.
 
 ## Change or delete it
 
-Send a font file with the same name again to replace it. Every label whose layout uses it is drawn again with the new one at its next poll, so with many labels on that layout, change it when a round of redraws is fine. If the new font no longer fits a box it is used in (it is taller), the AP turns it down and keeps the old one.
+Send a font file with the same name again to replace it. Every tag whose layout uses it is drawn again with the new one at its next poll, so with many tags on that layout, change it when a round of redraws is fine. If the new font no longer fits a box it is used in (it is taller), the AP turns it down and keeps the old one.
 
 A font file that a layout uses cannot be deleted: change those layouts first, then delete it under *Font files* in the dashboard (or `DELETE /api/fonts/text28`).

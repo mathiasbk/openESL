@@ -71,4 +71,4 @@ The two cards are the images the tags were sent: red, yellow, black and white in
 
 The protocol, the captures and the AP code are described in [docs/gicisky-296-bwry.md](https://github.com/mathiasbk/openESL/blob/master/docs/gicisky-296-bwry.md). The model entry is in [shared/models.json](https://github.com/mathiasbk/openESL/blob/master/shared/models.json).
 
-Other labels: [Supported labels](Supported-labels).
+Other tags: [Supported tags](Supported-tags).

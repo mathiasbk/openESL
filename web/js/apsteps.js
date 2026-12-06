@@ -48,13 +48,13 @@ export function radiosFor(board, info) {
 const PARTS = { single: "one board", screen: "one board", cable: "two boards and four wires", wifi: "two boards, no wire", linux: "a Linux computer and a C6", ble: "one board, Bluetooth tags only" };
 
 // The line under a card's title for a newcomer: "Up to about 1000 tags · two boards and four
-// wires · dashboard with the label designer", from "tags" in the board's board.json and
+// wires · dashboard with the tag designer", from "tags" in the board's board.json and
 // "designer" (web/build.py); what the board does not say is left out
 export function summary(board) {
   return [
     board.tags ? `Up to about ${board.tags} tags` : "",
     PARTS[setupKind(board)],
-    board.designer ? "dashboard with the label designer" : "",
+    board.designer ? "dashboard with the tag designer" : "",
   ].filter(Boolean).join(" · ");
 }
 

@@ -59,14 +59,14 @@ The debug Wemos ([tools/wemos-debug](../wemos-debug/)) is also a CH340, so the p
    refused. If those bytes are blank (0xFF), the tag still runs the stock firmware: the MAC is
    built from flash 0xFC06–0xFC0B the same way as ZBS_Flasher's `mac` command
    (`00 00` + the 6 bytes, byte 6 = model code, byte 7 = 0x10 with a XOR checksum in the low nibble).
-   **Barcode.** The same 6 bytes as 12 hex digits are the Code 128 barcode printed on the label
+   **Barcode.** The same 6 bytes as 12 hex digits are the Code 128 barcode printed on the tag
    (tag 0000020663463415 has `020663461013`). The MAC keeps only the first 4 of them, so the
    barcode comes from the stock flash, or later from the tag's backup. It is shown in the table,
-   the log and the CSV. That the last 4 digits are stock bytes 4–5 is inferred from one label and
+   the log and the CSV. That the last 4 digits are stock bytes 4–5 is inferred from one tag and
    not yet checked against its backup.
    **No MAC at all.** If 0xFC06 is blank too (an earlier build was written with a plain erase,
    e.g. `zbs_flasher.py write`), the tag is refused with "no MAC in the info page and none at
-   0xFC06". Start the tool with `--mac <barcode>` (the 12 digits under the label's barcode) or
+   0xFC06". Start the tool with `--mac <barcode>` (the 12 digits under the tag's barcode) or
    `--mac <MAC>` (16 digits, checked against the model code and checksum): the next tag without a
    MAC gets it, and it is written to the info page as in step 5, so it is needed once per tag.
    Such a tag's flash may also be empty (all 0xFF, from an earlier erase). There is then nothing

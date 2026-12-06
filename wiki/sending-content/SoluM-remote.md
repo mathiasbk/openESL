@@ -1,6 +1,6 @@
 # SoluM remote as a button
 
-The SoluM ESL remote **SLT-RC004** (FCC ID E2X-RC) was made for shop staff to flip pages on stock price labels. With openESL it is a wireless button with three buttons, **W**, **left** and **right**: the AP hears each press and passes it on, to Home Assistant or any other webhook. It needs no new firmware on the remote.
+The SoluM ESL remote **SLT-RC004** (FCC ID E2X-RC) was made for shop staff to flip pages on stock price tags. With openESL it is a wireless button with three buttons, **W**, **left** and **right**: the AP hears each press and passes it on, to Home Assistant or any other webhook. It needs no new firmware on the remote.
 
 <img src="https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/solum-remote-front.jpg" alt="The SoluM remote: W, left and right buttons and an OFF/ON switch" width="200">
 
@@ -13,12 +13,12 @@ Set the switch to **ON**. The remote takes a 3 V coin cell in its battery cover.
 
 ## Channel 11 or listen
 
-The remote sends on 802.15.4 channel 11 only, and the AP and the labels use channel 25 unless you chose another. Pick one:
+The remote sends on 802.15.4 channel 11 only, and the AP and the tags use channel 25 unless you chose another. Pick one:
 
 | | How | Cost |
 |---|---|---|
-| **Move the AP to channel 11** | Settings → Radio on the [Dashboard](Dashboard), or `esl_client.py config --channel 11` ([AP settings](Access-point-settings)). The labels move with it. | None. Channel 11 overlaps the lower edge of WiFi channel 1, so it suits a site whose WiFi is on channel 6 or 11. |
-| **Listen** | Turn on **Listen on channel 11** in Home Assistant, or `PUT /api/remote {"listen": true}`. | The AP's radio is on channel 11 about a third of the time. A label that polls then gets its answer on its retry a few ms later: nothing is lost, but it costs the labels some battery, and the retries show in the signal statistics. |
+| **Move the AP to channel 11** | Settings → Radio on the [Dashboard](Dashboard), or `esl_client.py config --channel 11` ([AP settings](Access-point-settings)). The tags move with it. | None. Channel 11 overlaps the lower edge of WiFi channel 1, so it suits a site whose WiFi is on channel 6 or 11. |
+| **Listen** | Turn on **Listen on channel 11** in Home Assistant, or `PUT /api/remote {"listen": true}`. | The AP's radio is on channel 11 about a third of the time. A tag that polls then gets its answer on its retry a few ms later: nothing is lost, but it costs the tags some battery, and the retries show in the signal statistics. |
 
 ## In Home Assistant
 
@@ -57,5 +57,5 @@ Each press is posted as `{"event":"remote","button":"w","id":3,"boot":2817364121
 ## Good to know
 
 - **Every SoluM remote looks the same** to the AP: two remotes are one button, and so is a neighbour's. The frames are not encrypted, so anyone with an 802.15.4 radio could fake a press. Use it for lights and scenes, not for a lock.
-- The labels sleep between polls, so a press cannot change what a label shows before its next poll.
+- The tags sleep between polls, so a press cannot change what a tag shows before its next poll.
 - How the AP hears it, and the frames it sends: [docs/solum-remote.md](https://github.com/mathiasbk/openESL/blob/master/docs/solum-remote.md).

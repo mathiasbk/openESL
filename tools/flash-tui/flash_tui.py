@@ -473,7 +473,7 @@ def main(argv=None):
                     help="do not program the stock MAC into the blank info page")
     ap.add_argument("--mac", metavar="BARCODE_OR_MAC",
                     help="for a tag with no MAC in its info page or stock flash (an earlier build "
-                         "wiped it): the 12-digit barcode from its label or its 16-digit MAC; "
+                         "wiped it): the 12-digit number under its barcode or its 16-digit MAC; "
                          "used for one tag")
     ap.add_argument("--config", help="settings file (default %s)" % settings.default_path())
     ap.add_argument("--backup-dir", help="backup folder (default %s)" % workflow.DEFAULT_BACKUP_DIR)
