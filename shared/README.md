@@ -41,3 +41,9 @@ Python tools in the repository read the JSON through `models.py`.
 A new model also wants a variant of each layout template for its screen (`templates/`, see
 [wiki/tags/Tag-templates.md](../wiki/tags/Tag-templates.md)): `python web/build.py` lists
 the templates that have no variant for it yet, as a to-do for the model's pull request.
+
+## Test vectors: `test-vectors/`
+
+What the AP's code sends to a tag with its maker's firmware, for other implementations of the
+same protocol to check themselves against. Written by `make -C ap/test vectors`, checked by CI;
+see [ap/test/vectors/README.md](../ap/test/vectors/README.md). Do not edit them by hand.
