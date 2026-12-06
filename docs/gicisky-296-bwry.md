@@ -149,6 +149,14 @@ least 247, discovers `FEF1`/`FEF2` by UUID, enables notifications on `FEF1`, wri
 An example layout file for the model is [`tag/designs/layouts/2.9-bwry.json`](../tag/designs/layouts/2.9-bwry.json)
 (the 2.9" layouts with red bands); upload it with `PUT /api/layouts/2.9-bwry`.
 
+## Test vectors
+
+[`shared/test-vectors/gicisky-29-bwry.json`](../shared/test-vectors/gicisky-29-bwry.json) holds
+what `esl_gicisky.c` packs from a set of pictures and every write and wait of one transfer, so
+another implementation (for example in Python, without an AP) can check that it sends the same
+bytes. CI writes it again from the C code and fails when it differs; how to read it is in
+[`ap/test/vectors/README.md`](../ap/test/vectors/README.md).
+
 ## What is not known
 
 - What `02 00 25 …` means. `0x25` is 37, and 296 / 8 = 37, so it may be the row length;

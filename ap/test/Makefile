@@ -3,6 +3,8 @@
 #                   and the same_as tests (sameas/) with a registry of their own
 #   make SAN=1      with AddressSanitizer + UndefinedBehaviorSanitizer
 #   make openapi    check docs/openapi.yaml against the code (openapi/check_openapi.py)
+#   make vectors    write the protocol test vectors in shared/test-vectors/ again (vectors/README.md);
+#                   make (test) checks that the committed files are what the code writes
 #   make clean
 
 CC      ?= cc
@@ -18,14 +20,14 @@ TAG_SRCS := ../../tag/src/font.c ../../tag/src/barcode.c $(wildcard ../../tag/fo
 SRCS := $(wildcard $(CORE)/*.c) $(wildcard $(COPROC)/*.c) $(wildcard *.c) $(TAG_SRCS)
 BIN  := build/esl_tests
 
-.PHONY: all test sameas openapi clean
+.PHONY: all test sameas openapi vectors vectors-check clean
 all: test
 
 $(BIN): $(SRCS) $(wildcard $(CORE)/include/*.h) $(wildcard $(CORE)/*.h) $(wildcard $(COPROC)/include/*.h) ../../shared/proto.h tinytest.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(SRCS) $(LDFLAGS) -o $@
 
-test: $(BIN) sameas
+test: $(BIN) sameas vectors-check
 	@mkdir -p build/barcodes
 	ESL_TEST_OUT=build/barcodes ./$(BIN)
 	ESL_TEST_OUT=build/barcodes python3 test_barcode_decode.py
@@ -43,6 +45,24 @@ sameas: $(SAMEAS)
 build/api_host: $(wildcard $(CORE)/*.c) openapi/api_host.c $(wildcard $(CORE)/include/*.h) $(wildcard $(CORE)/*.h) ../../shared/proto.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(wildcard $(CORE)/*.c) $(TAG_SRCS) openapi/api_host.c $(LDFLAGS) -o $@
+
+# Test vectors for other implementations of a tag protocol (vectors/README.md)
+VECTORS := ../../shared/test-vectors
+GEN_GICISKY := build/gen_gicisky
+$(GEN_GICISKY): vectors/gen_gicisky.c vectors/sha256.c vectors/sha256.h $(CORE)/esl_gicisky.c $(CORE)/include/esl_gicisky.h
+	@mkdir -p build
+	$(CC) $(CFLAGS) -Ivectors vectors/gen_gicisky.c vectors/sha256.c $(CORE)/esl_gicisky.c $(LDFLAGS) -o $@
+
+vectors: $(GEN_GICISKY)
+	@mkdir -p $(VECTORS)
+	./$(GEN_GICISKY) $(VECTORS)/gicisky-29-bwry.json
+	python3 vectors/check_gicisky.py $(VECTORS)/gicisky-29-bwry.json
+
+vectors-check: $(GEN_GICISKY)
+	./$(GEN_GICISKY) build/gicisky-29-bwry.json
+	@cmp -s build/gicisky-29-bwry.json $(VECTORS)/gicisky-29-bwry.json || \
+		{ echo "shared/test-vectors/gicisky-29-bwry.json is not what esl_gicisky.c writes: run make -C ap/test vectors (vectors/README.md)"; exit 1; }
+	python3 vectors/check_gicisky.py $(VECTORS)/gicisky-29-bwry.json
 
 openapi:
 	python3 openapi/check_openapi.py
