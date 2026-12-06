@@ -5,6 +5,7 @@
 #include "esl_persist.h"
 #include "esl_proto.h"
 #include "esl_push.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -73,7 +74,9 @@ typedef struct {
     uint8_t fb[ESL_GICISKY_FB_SIZE];
 } ble_state_t;
 
-static ble_state_t nim;
+/* 9.5 KB (the image buffer for a transfer): in PSRAM where the board allows it, as the S3 has
+   too little internal RAM left for the BT controller and NimBLE otherwise */
+static EXT_RAM_BSS_ATTR ble_state_t nim;
 static esl_ble_t ble;
 
 /* What the scan last heard from each tag: its address (with the address type, which a
@@ -664,7 +667,7 @@ static void push_task(void *arg)
         vTaskDelete(NULL);
         return;
     }
-    static esl_push_t push;
+    static EXT_RAM_BSS_ATTR esl_push_t push;
     esl_push_out_t out = {&ble, esl_ble_send};
     esl_push_init(&push, &out, buf, cap);
     push_restore(&push);
