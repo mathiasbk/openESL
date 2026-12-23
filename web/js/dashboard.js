@@ -685,6 +685,7 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
   let stBusy = false; // text going to the ticked tags
   const stSel = new Set(store.get("st.macs").split(",").filter(Boolean)); // kept across refreshes
   const stTags = () => (last?.list.tags || []).filter((t) => stSel.has(t.mac));
+  const stLedTags = (tags = stTags()) => tags.filter((t) => TAG_MODELS[t.model]?.radio === "ble");
   const stRows = (tags = stTags()) => infoRows(tags, stLines(), {
     days: Number($("st-days").value) || 1, frame: $("st-frame").checked,
     ap: last?.list.ap, wifi: last?.wifi, total: last?.list.tags.length, lang: dateLang(last?.config),
@@ -745,6 +746,9 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
     $("st-bar").hidden = $("st-form").hidden = !n;
     $("st-hint").hidden = !!n;
     $("st-forget").disabled = !client || sending || stBusy;
+    // only a Bluetooth tag has an LED the AP can flash (#495)
+    $("st-led").hidden = !stLedTags().length;
+    $("st-led").disabled = !client || sending || stBusy;
     const rows = [...$("dash-tags").querySelectorAll("td.sel input")];
     // the text goes to every ticked tag, also those Find or a filter hides now
     const hidden = stHidden(n, rows);
@@ -1238,6 +1242,27 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
     $("st-forget-msg").textContent = text;
     $("st-forget-msg").className = "hint" + (cls ? " " + cls : "");
     $("st-forget-msg").hidden = !text;
+  };
+  // The ticked Bluetooth tags flash their LED (white, every 500 ms for 10 s), to find them on a shelf.
+  // The AP sends it on its next turn over the tags: a few seconds, longer while it sends an image.
+  $("st-led").onclick = async () => {
+    const tags = stLedTags();
+    if (!client || !tags.length || sending || stBusy) return;
+    const c = client;
+    $("st-led").disabled = true;
+    forgetMsg("");
+    let n = 0;
+    try {
+      for (const t of tags) {
+        await c.call("POST", "/api/tags/" + encodeURIComponent(t.mac) + "/led", {});
+        n++;
+      }
+      forgetMsg(n === 1 ? `${tags[0].mac} will flash its LED in a few seconds.` : `${n} tags will flash their LED in a few seconds.`, "ok");
+    } catch (e) {
+      forgetMsg((n ? `Only ${n} of ${tags.length} tags asked to flash: ` : "LED not flashed: ") + e.message, "error");
+    } finally {
+      $("st-led").disabled = !client;
+    }
   };
   // The ticked tags off the AP, e.g. a broken one: content, settings and scheduled content go.
   // A tag that still polls comes back, without them.

@@ -73,3 +73,27 @@ typedef enum {
  * FEF1, the chunks on FEF2, waiting for each notification. The display refreshes when
  * the central disconnects; this function does not disconnect. */
 esl_gicisky_res_t esl_gicisky_send(const esl_gicisky_io_t *io, const uint8_t *fb, size_t len);
+
+/* The status LED (#495): FEF1 <- 22 R G B interval_ms (u16 LE) duration_s (u32 LE), and the
+ * tag echoes the same 10 bytes. The LED is RGB with each channel on or off: 7 colours and
+ * white. It flashes once per interval for duration seconds. */
+#define ESL_GICISKY_OP_LED      0x22u
+#define ESL_GICISKY_LED_LEN     10u
+#define ESL_GICISKY_LED_RED     0x4u
+#define ESL_GICISKY_LED_GREEN   0x2u
+#define ESL_GICISKY_LED_BLUE    0x1u
+
+/* The 10-byte frame for colour (ESL_GICISKY_LED_* bits, 0 = off), interval_ms and
+ * duration_s into out. */
+void esl_gicisky_led_frame(uint8_t colour, uint16_t interval_ms, uint32_t duration_s,
+                           uint8_t out[ESL_GICISKY_LED_LEN]);
+
+/* Sends the LED frame on FEF1 and waits for its echo. */
+esl_gicisky_res_t esl_gicisky_led(const esl_gicisky_io_t *io, uint8_t colour, uint16_t interval_ms,
+                                  uint32_t duration_s);
+
+/* Whether a payload may go to FEF1. Only the opcodes this module sends are let through
+ * (01, 02, 03 for an image and 22 for the LED): the same characteristic takes 19 (a new
+ * BLE address, applied at the next reboot) and 20 (reboot), which can leave a tag with
+ * another MAC, so nothing else is ever written there. */
+bool esl_gicisky_cmd_allowed(const uint8_t *data, size_t len);

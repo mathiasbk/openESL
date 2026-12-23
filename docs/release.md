@@ -140,6 +140,8 @@ SoluM tags on their original firmware (experimental, not in the release images) 
 
 The Linux AP can serve Gicisky Bluetooth tags too (experimental): start it with `--ble hci0` on a computer with Bluetooth; it needs `CAP_NET_RAW` and `CAP_NET_ADMIN` (docs/linux-ap.md, "Other tags"). Without `--ble` nothing changes.
 
+A Bluetooth tag's LED can be flashed, to find the tag on a shelf (#495): `POST /api/tags/{mac}/led`, or **Flash LED** for the ticked tags in the dashboard. Only an AP with Bluetooth does it (the Bluetooth AP, an S3, a Linux AP with `--ble`); any other AP answers 422, and an AP on 1.0.0 answers 400. Nothing has to be set.
+
 ### Upgrading from 0.11.0 to 1.0.0
 
 Order: `esl-client backup ap.json`, the AP over the air, then the tags, one of each model first. Nothing has to be set after the update, no tag draws again, and a C6 radio (on a cable or over WiFi) needs nothing. The new features (SoluM tags on their original firmware, Bluetooth tags) are separate AP builds you make yourself and are off in the release images.
@@ -277,7 +279,7 @@ Every release has a section "Summary of X.Y.Z" here: a few sentences on what the
 
 ### Summary of 1.0.1
 
-The Bluetooth AP for the Gicisky/PICKSMART 2.9" black, white, red and yellow tag is now in the release and on the web page: flash an ESP32-C6 from the Flash AP tab ("C6 for Bluetooth tags") instead of building it yourself, and update it from its dashboard. It is its own app, so an 802.15.4 AP and a Bluetooth AP never take each other's update. An ESP32-S3 AP now serves Gicisky Bluetooth tags next to its 802.15.4 tags, after the usual update over the air. A change of the AP's time zone now moves daily and weekly scheduled content to the same local time in the new zone at once, instead of after its next run (#464). A Bluetooth AP you built from 1.0.0 needs one USB flash; nothing else changes.
+The Bluetooth AP for the Gicisky/PICKSMART 2.9" black, white, red and yellow tag is now in the release and on the web page: flash an ESP32-C6 from the Flash AP tab ("C6 for Bluetooth tags") instead of building it yourself, and update it from its dashboard. It is its own app, so an 802.15.4 AP and a Bluetooth AP never take each other's update. An ESP32-S3 AP now serves Gicisky Bluetooth tags next to its 802.15.4 tags, after the usual update over the air. A Gicisky tag's LED can be flashed from the dashboard or the API, to find it on a shelf. A change of the AP's time zone now moves daily and weekly scheduled content to the same local time in the new zone at once, instead of after its next run (#464). A Bluetooth AP you built from 1.0.0 needs one USB flash; nothing else changes.
 
 ### Summary of 1.0.0
 

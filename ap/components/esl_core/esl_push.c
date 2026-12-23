@@ -200,3 +200,53 @@ unsigned esl_push_round(esl_push_t *p, esl_store_t *st, esl_layouts_t *ls, esl_i
     }
     return sends;
 }
+
+bool esl_push_led_valid(const esl_push_led_t *led)
+{
+    return led && led->colour >= 1 && led->colour <= ESL_PUSH_LED_WHITE &&
+           led->interval_ms >= ESL_PUSH_LED_INTERVAL_MIN && led->interval_ms <= ESL_PUSH_LED_INTERVAL_MAX &&
+           led->duration_s >= 1 && led->duration_s <= ESL_PUSH_LED_DURATION_MAX;
+}
+
+bool esl_push_led(esl_push_t *p, uint64_t mac, const esl_push_led_t *led, uint64_t now_ms)
+{
+    esl_push_tag_t *t = find(p, mac);
+    if (!t || !p->out.led || !esl_push_led_valid(led))
+        return false;
+    t->led = *led;
+    t->led_pending = true;
+    t->led_tries = 0;
+    t->led_until_ms = now_ms + ESL_PUSH_LED_TTL_MS;
+    return true;
+}
+
+unsigned esl_push_led_round(esl_push_t *p, uint64_t now_ms, uint64_t *mac)
+{
+    if (!p->out.led)
+        return 0;
+    for (unsigned i = 0; i < ESL_PUSH_TAGS; i++) {
+        esl_push_tag_t *t = &p->tags[i];
+        if (!t->mac || !t->led_pending)
+            continue;
+        if (now_ms >= t->led_until_ms) {
+            t->led_pending = false;
+            p->stats.led_dropped++;
+            continue;
+        }
+        if (mac)
+            *mac = t->mac;
+        esl_push_res_t res = p->out.led(p->out.ctx, t->mac, t->model, &t->led);
+        if (res == ESL_PUSH_AWAY) {
+            p->stats.led_away++;
+            if (++t->led_tries >= ESL_PUSH_LED_TRIES) {
+                t->led_pending = false;
+                p->stats.led_dropped++;
+            }
+        } else {
+            t->led_pending = false;
+            p->stats.led_sent++;
+        }
+        return 1;
+    }
+    return 0;
+}

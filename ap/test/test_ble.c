@@ -157,7 +157,37 @@ static void test_ble_send(void)
     CHECK_INT(info.rssi, 1);
 }
 
+static void test_ble_led(void)
+{
+    esl_ble_t b = {
+        .ctx = NULL, .fb = fb, .fb_cap = sizeof fb, .model = ESL_MODEL_294, .connect = fake_connect,
+        .disconnect = fake_disconnect, .write = fake_write, .wait = fake_wait, .info = fake_info,
+    };
+    const esl_push_led_t led = {ESL_PUSH_LED_RED, 500, 10};
+    reset_fake();
+    CHECK_INT(esl_ble_led(&b, 0x1234, ESL_MODEL_294, &led), ESL_PUSH_SENT);
+    CHECK_INT(fake.connects, 1);
+    CHECK_INT(fake.writes, 1);
+    CHECK_INT(fake.data_writes, 0); /* no image */
+    CHECK_INT(fake.waits, 1);
+    CHECK_INT(fake.disconnects, 1);
+
+    reset_fake();
+    fake.connect_ok = false;
+    CHECK_INT(esl_ble_led(&b, 0x1234, ESL_MODEL_294, &led), ESL_PUSH_AWAY);
+    CHECK_INT(fake.disconnects, 0);
+    reset_fake();
+    fake.write_ok = false;
+    CHECK_INT(esl_ble_led(&b, 0x1234, ESL_MODEL_294, &led), ESL_PUSH_AWAY);
+    CHECK_INT(fake.disconnects, 1);
+    reset_fake();
+    CHECK_INT(esl_ble_led(&b, 0x1234, ESL_MODEL_29, &led), ESL_PUSH_REFUSED);
+    CHECK_INT(fake.connects, 0);
+    CHECK_INT(esl_ble_led(&b, 0x1234, ESL_MODEL_294, NULL), ESL_PUSH_AWAY);
+}
+
 void test_ble(void)
 {
+    test_ble_led();
     test_ble_send();
 }

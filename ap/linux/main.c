@@ -764,6 +764,8 @@ int main(int argc, char **argv)
         return 1;
     if (o.ble[0] && !ble_start(o.ble, o.data, o.ble_tag, o.ble_auto_add, 5000, store_files_images(), &stop))
         return 1;
+    if (o.ble[0])
+        ap.api.led = ble_led_request;
     if (!http_start(o.listen))
         return 1;
 

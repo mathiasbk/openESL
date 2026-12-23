@@ -60,6 +60,9 @@ extern ap_t ap;
 bool ble_start(const char *spec, const char *data_dir, const char *tag_mac, bool auto_add, unsigned round_ms,
                esl_image_t *im, volatile sig_atomic_t *stop);
 void ble_stop(void);
+/* esl_api_t.led (POST /api/tags/{mac}/led, #495): queued for the BLE thread, which sends it
+ * before the next image. Any thread may call it. */
+int ble_led_request(uint64_t mac, uint8_t model, const esl_push_led_t *led);
 
 /* ---- store_files.c ---- */
 

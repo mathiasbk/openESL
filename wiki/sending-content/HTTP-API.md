@@ -19,6 +19,7 @@ Every call needs `Authorization: Bearer <token>` ([WiFi and API token](WiFi-and-
 | `PUT /api/layouts/{model}` | Upload a layout file ([Tag designer](Tag-designer)) |
 | `PUT /api/tags/{mac}/draw` | Draw a one-off design on one tag, without a layout file |
 | `PUT /api/tags/{mac}/image` | Show a picture (PNG) on one tag |
+| `POST /api/tags/{mac}/led` | Flash a Bluetooth tag's LED, to find it ([Gicisky 2.9" BWRY](Gicisky-2.9-BWRY)) |
 | `GET /api/schedule` | Content waiting for its time ([Scheduled prices](Scheduled-prices)) |
 | `GET`/`PUT /api/remote` | The SoluM remote: its last presses, listen, and its webhook ([SoluM remote as a button](SoluM-remote)) |
 
