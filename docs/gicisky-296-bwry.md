@@ -98,8 +98,8 @@ FEF1 -> the same 10 bytes
 - `22 ff ff ff f4 01 0a 00 00 00` flashes white every 500 ms for 10 s (what the maker's
   app sends).
 - Each colour byte is on (`ff`) or off (`00`): `ff 80 00` looked the same as `ff ff 00`,
-  so there are 7 colours and white, no brightness levels.
-- The display does not refresh after an LED command: the screen keeps its picture.
+  so there are 6 colours and white, no brightness levels (reported in #495).
+- The screen keeps its picture after an LED command (to be confirmed on hardware).
 
 The AP sends it for `POST /api/tags/{mac}/led` (`esl_gicisky_led`, `esl_push_led`), with
 its own connection, before the next image round.

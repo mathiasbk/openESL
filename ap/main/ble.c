@@ -536,8 +536,8 @@ static bool nim_write(void *ctx, esl_gicisky_chan_t chan, const uint8_t *data, s
     if (!s || !s->connected || len > 0xFFFF)
         return false;
     uint16_t h = chan == ESL_GICISKY_CMD ? s->fef1_val : s->fef2_val;
-    if (!h)
-        return false;
+    if (!h || (chan == ESL_GICISKY_CMD && !esl_gicisky_cmd_allowed(data, len)))
+        return false; /* never 19 (new address) or 20 (reboot), whoever calls */
     drain(s->write_sem);
     s->write_status = -1;
     int rc = ble_gattc_write_flat(s->conn_handle, h, data, (uint16_t)len, write_cb, s);
@@ -765,7 +765,7 @@ esp_err_t ble_start(esl_store_t *st, esl_layouts_t *ls, esl_image_t *im)
     nim.mtu_sem = xSemaphoreCreateBinary();
     nim.notify_q = xQueueCreate(16, sizeof(notify_t));
     nim.scan_q = xQueueCreate(16, sizeof(scan_report_t));
-    QueueHandle_t led_q = xQueueCreate(4, sizeof(led_req_t));
+    QueueHandle_t led_q = xQueueCreate(16, sizeof(led_req_t));
     if (!nim.conn_sem || !nim.disc_sem || !nim.setup_sem || !nim.write_sem || !nim.mtu_sem ||
         !nim.notify_q || !nim.scan_q || !led_q) {
         ESP_LOGE(TAG, "no memory for the BLE queues");

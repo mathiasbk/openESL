@@ -75,7 +75,7 @@ typedef enum {
 esl_gicisky_res_t esl_gicisky_send(const esl_gicisky_io_t *io, const uint8_t *fb, size_t len);
 
 /* The status LED (#495): FEF1 <- 22 R G B interval_ms (u16 LE) duration_s (u32 LE), and the
- * tag echoes the same 10 bytes. The LED is RGB with each channel on or off: 7 colours and
+ * tag echoes the same 10 bytes. The LED is RGB with each channel on or off: 6 colours and
  * white. It flashes once per interval for duration seconds. */
 #define ESL_GICISKY_OP_LED      0x22u
 #define ESL_GICISKY_LED_LEN     10u

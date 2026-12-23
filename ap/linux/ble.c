@@ -171,7 +171,7 @@ static struct {
     struct {
         uint64_t mac;
         esl_push_led_t led;
-    } led_q[4];
+    } led_q[16];
     unsigned led_n;
 } lb = {.hci = -1, .att = {.att = -1}, .led_lock = PTHREAD_MUTEX_INITIALIZER};
 
@@ -420,6 +420,8 @@ static bool att_write(att_t *a, esl_gicisky_chan_t chan, const uint8_t *data, si
     uint8_t q[520], r[64];
     if (a->att < 0 || !h || len + 3 > a->mtu || len + 3 > sizeof(q))
         return false;
+    if (chan == ESL_GICISKY_CMD && !esl_gicisky_cmd_allowed(data, len))
+        return false; /* never 19 (new address) or 20 (reboot), whoever calls */
     q[0] = ATT_WRITE_REQ;
     put16(q + 1, h);
     memcpy(q + 3, data, len);

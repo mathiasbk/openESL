@@ -1254,7 +1254,15 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
     let n = 0;
     try {
       for (const t of tags) {
-        await c.call("POST", "/api/tags/" + encodeURIComponent(t.mac) + "/led", {});
+        const path = "/api/tags/" + encodeURIComponent(t.mac) + "/led";
+        try {
+          await c.call("POST", path, {});
+        } catch (e) {
+          // 503: the AP's queue is full while it sends an image; once more a little later
+          if (!e.message.startsWith("503")) throw e;
+          await new Promise((r) => setTimeout(r, 3000));
+          await c.call("POST", path, {});
+        }
         n++;
       }
       forgetMsg(n === 1 ? `${tags[0].mac} will flash its LED in a few seconds.` : `${n} tags will flash their LED in a few seconds.`, "ok");

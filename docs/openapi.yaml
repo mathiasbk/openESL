@@ -765,13 +765,15 @@ paths:
       description: |
         A Bluetooth tag with its maker's firmware (Gicisky 2.9" BWRY) has an RGB status LED.
         This asks the AP to flash it: once every `interval_ms` for `duration_s` seconds, in
-        `color` (each of red, green and blue is on or off, so there are 7 colours and white).
+        `color` (each of red, green and blue is on or off, so there are 6 colours and white).
         `{}` flashes white every 500 ms for 10 s, as the maker's app does.
 
         The AP answers 202 at once and sends the request on its next turn over the Bluetooth
         tags (a few seconds; longer while it is sending another tag an image). A tag it
         cannot reach gets three tries; a request that has not reached the tag within two
-        minutes is dropped. A new request for the same tag replaces one that waits.
+        minutes is dropped. A new request for the same tag replaces one that waits. A tag the
+        AP knows but does not send to over Bluetooth (not added by its scan) gets 202 too, and
+        the request is dropped with a line in the AP's log.
 
         Only an AP with Bluetooth (the Bluetooth AP build, an S3 with BLE, or the Linux AP
         with `--ble`) can do this; any other answers 422, as it does for a tag that is not
