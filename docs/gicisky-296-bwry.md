@@ -99,7 +99,10 @@ FEF1 -> the same 10 bytes
   app sends).
 - Each colour byte is on (`ff`) or off (`00`): `ff 80 00` looked the same as `ff ff 00`,
   so there are 6 colours and white, no brightness levels (reported in #495).
-- The screen keeps its picture after an LED command (to be confirmed on hardware).
+- The screen keeps its picture after an LED command: the tag does not redraw (checked on
+  two 2.9" BWRY tags with the AP's `POST /api/tags/{mac}/led`).
+- White (`ff ff ff`) looks light blue on these tags; red and the other colours come out as
+  asked.
 
 The AP sends it for `POST /api/tags/{mac}/led` (`esl_gicisky_led`, `esl_push_led`), with
 its own connection, before the next image round.
