@@ -20,7 +20,7 @@ Go straight to the newest release: you do not have to install the ones in betwee
 
 ## From 1.0.0 to 1.0.1
 
-Update the AP over the air; nothing has to be set. The tag firmware 1.0.1 is built from the same code as 1.0.0, so tags on 1.0.0 need no update.
+Update the AP over the air; nothing has to be set. The tag firmware stays 1.0.0, so the tags need nothing.
 
 - A Bluetooth AP you built yourself from 1.0.0 needs one flash over USB from the Flash AP tab ("C6 for Bluetooth tags"). It keeps its WiFi, tags and settings, and its dashboard updates it after that. Never send it the 802.15.4 image (`openesl-ap-esp32c6-<version>-ota.bin`).
 - An ESP32-S3 AP also serves Gicisky Bluetooth tags after the update, next to its 802.15.4 tags. Every Gicisky tag it hears is added to its tag list.
