@@ -175,6 +175,12 @@ class Client:
     def delete_tag(self, mac):
         return self._request("DELETE", f"/api/tags/{mac}")
 
+    def flash_led(self, mac, color=None, interval_ms=None, duration_s=None):
+        """A Bluetooth tag's LED flashes (AP 1.0.1 and later, with Bluetooth): {} = white, 500 ms, 10 s"""
+        body = {k: v for k, v in (("color", color), ("interval_ms", interval_ms), ("duration_s", duration_s))
+                if v is not None}
+        return self._request("POST", f"/api/tags/{mac}/led", body)
+
     def tag_image(self, mac):
         """The tag's screen as the AP draws it: width, height, and data (base64)"""
         return self._request("GET", f"/api/tags/{mac}/image")
@@ -2076,6 +2082,11 @@ def main(argv=None):
     s.add_argument("--set", action="store_true")
     s = sub.add_parser("delete", help="remove a tag from the AP")
     s.add_argument("mac", type=norm_mac)
+    s = sub.add_parser("led", help="flash a Bluetooth tag's LED, to find it (AP 1.0.1 and later, with Bluetooth)")
+    s.add_argument("mac", type=norm_mac)
+    s.add_argument("--color", choices=["red", "green", "blue", "yellow", "cyan", "magenta", "white"])
+    s.add_argument("--interval-ms", type=int, help="one flash every this many ms (100-10000, default 500)")
+    s.add_argument("--duration-s", type=int, help="for this many seconds (1-600, default 10)")
     sub.add_parser("layouts", help="list layout files per model")
     s = sub.add_parser("layout-put", help="upload a layout file for a model")
     s.add_argument("model", choices=MODELS)
@@ -2266,6 +2277,10 @@ def main(argv=None):
         elif args.cmd == "delete":
             cli.delete_tag(args.mac)
             print(f"{args.mac} deleted")
+        elif args.cmd == "led":
+            r = cli.flash_led(args.mac, args.color, args.interval_ms, args.duration_s)
+            print(f"{args.mac}: LED {r.get('color')} every {r.get('interval_ms')} ms for {r.get('duration_s')} s, "
+                  "in a few seconds")
         elif args.cmd == "health":
             return print_health(cli.health(args.silent_s, args.battery_mv))
         elif args.cmd == "config":

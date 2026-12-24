@@ -212,6 +212,9 @@ void app_main(void)
 #if CONFIG_ESL_WEBHOOK
     api.notify = health_start(&api);
 #endif
+#if CONFIG_ESL_BLE
+    api.led = ble_led_request; /* POST /api/tags/{mac}/led: busy until ble_start below has run */
+#endif
     ESL_CHECK(http_api_start(&api));
 #if CONFIG_ESL_SERIAL_API
     ESL_CHECK(serial_api_start(&api));

@@ -34,3 +34,6 @@ typedef struct {
  * info is zeroed by the caller; the backend's info fills it when it can. */
 esl_push_res_t esl_ble_send(void *ctx, uint64_t mac, uint8_t model, const uint8_t *img, size_t len,
                             esl_push_info_t *info);
+
+/* esl_push_out_t.led for a Gicisky tag: connect, esl_gicisky_led, disconnect. */
+esl_push_res_t esl_ble_led(void *ctx, uint64_t mac, uint8_t model, const esl_push_led_t *led);

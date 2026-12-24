@@ -44,10 +44,27 @@ static esl_push_res_t fake_send(void *ctx, uint64_t mac, uint8_t model, const ui
     return fake.res;
 }
 
+static struct {
+    esl_push_res_t res;
+    unsigned calls;
+    uint64_t mac;
+    esl_push_led_t led;
+} fled;
+
+static esl_push_res_t fake_led(void *ctx, uint64_t mac, uint8_t model, const esl_push_led_t *led)
+{
+    (void)ctx;
+    (void)model;
+    fled.calls++;
+    fled.mac = mac;
+    fled.led = *led;
+    return fled.res;
+}
+
 static void boot(void)
 {
     static uint8_t *mem, *buf;
-    static const esl_push_out_t out = {NULL, fake_send};
+    static const esl_push_out_t out = {NULL, fake_send, NULL};
     size_t cap = esl_image_mem_size() / ESL_IMAGE_BUFS;
     if (!mem)
         mem = malloc(esl_image_mem_size());
@@ -307,8 +324,76 @@ static void test_push_saved(void)
     CHECK(esl_push_unsaved(&push) == NULL);
 }
 
+static void test_push_led(void)
+{
+    static uint8_t buf2[16];
+    const esl_push_led_t blue = {ESL_PUSH_LED_BLUE, 500, 10};
+    boot();
+    memset(&fled, 0, sizeof fled);
+    /* a transport without an LED */
+    CHECK(esl_push_add(&push, A, ESL_MODEL_29, 0));
+    CHECK(!esl_push_led(&push, A, &blue, 0));
+    CHECK_INT(esl_push_led_round(&push, 0, NULL), 0);
+
+    static const esl_push_out_t out = {NULL, fake_send, fake_led};
+    esl_push_init(&push, &out, buf2, sizeof buf2);
+    CHECK(esl_push_add(&push, A, ESL_MODEL_29, 0));
+    CHECK(!esl_push_led(&push, B, &blue, 0)); /* not ours */
+    esl_push_led_t bad = blue;
+    bad.colour = 0;
+    CHECK(!esl_push_led(&push, A, &bad, 0));
+    bad = blue;
+    bad.interval_ms = ESL_PUSH_LED_INTERVAL_MIN - 1;
+    CHECK(!esl_push_led(&push, A, &bad, 0));
+    bad = blue;
+    bad.duration_s = ESL_PUSH_LED_DURATION_MAX + 1;
+    CHECK(!esl_push_led(&push, A, &bad, 0));
+    CHECK(!esl_push_led(&push, A, NULL, 0));
+
+    /* sent once, and no more */
+    fled.res = ESL_PUSH_SENT;
+    CHECK(esl_push_led(&push, A, &blue, 1000));
+    uint64_t got = 0;
+    CHECK_INT(esl_push_led_round(&push, 1000, &got), 1);
+    CHECK_INT((long long)got, (long long)A);
+    CHECK_INT(fled.calls, 1);
+    CHECK_INT((long long)fled.mac, (long long)A);
+    CHECK_INT(fled.led.colour, ESL_PUSH_LED_BLUE);
+    CHECK_INT(esl_push_led_round(&push, 1001, NULL), 0);
+    CHECK_INT(push.stats.led_sent, 1);
+
+    /* not reached: tried ESL_PUSH_LED_TRIES times, even while the image backs off */
+    fled.res = ESL_PUSH_AWAY;
+    esl_push_tag_t *t = &push.tags[0];
+    t->next_ms = 1000000;
+    CHECK(esl_push_led(&push, A, &blue, 2000));
+    for (unsigned i = 0; i < ESL_PUSH_LED_TRIES; i++)
+        CHECK_INT(esl_push_led_round(&push, 2000 + i, NULL), 1);
+    CHECK_INT(esl_push_led_round(&push, 3000, NULL), 0);
+    CHECK_INT(push.stats.led_away, ESL_PUSH_LED_TRIES);
+    CHECK_INT(push.stats.led_dropped, 1);
+
+    /* too late: dropped without a try */
+    CHECK(esl_push_led(&push, A, &blue, 5000));
+    unsigned calls = fled.calls;
+    CHECK_INT(esl_push_led_round(&push, 5000 + ESL_PUSH_LED_TTL_MS, NULL), 0);
+    CHECK_INT(fled.calls, calls);
+    CHECK_INT(push.stats.led_dropped, 2);
+
+    /* a new request replaces the waiting one */
+    fled.res = ESL_PUSH_SENT;
+    const esl_push_led_t red = {ESL_PUSH_LED_RED, 1000, 30};
+    CHECK(esl_push_led(&push, A, &blue, 9000));
+    CHECK(esl_push_led(&push, A, &red, 9001));
+    CHECK_INT(esl_push_led_round(&push, 9002, NULL), 1);
+    CHECK_INT(fled.led.colour, ESL_PUSH_LED_RED);
+    CHECK_INT(fled.led.duration_s, 30);
+    CHECK_INT(esl_push_led_round(&push, 9003, NULL), 0);
+}
+
 void test_push(void)
 {
+    test_push_led();
     test_push_heard_but_unreachable();
     test_push_rssi_and_scan_rate();
     test_push_round_robin();

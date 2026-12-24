@@ -1,5 +1,6 @@
 #include "sdkconfig.h"
 #include "ble.h"
+#include "esl_api.h"
 #include "esl_ble.h"
 #include "esl_gicisky.h"
 #include "esl_persist.h"
@@ -58,6 +59,12 @@ typedef struct {
     uint8_t model;
 } scan_report_t;
 
+/* An LED request from the API's task (ble_led_request) for the push task */
+typedef struct {
+    uint64_t mac;
+    esl_push_led_t led;
+} led_req_t;
+
 typedef struct {
     uint8_t own_addr_type;
     uint16_t conn_handle;
@@ -70,7 +77,7 @@ typedef struct {
     int write_status;
     uint64_t cur_mac; /* the tag being connected to, for nim_info */
     SemaphoreHandle_t conn_sem, disc_sem, setup_sem, write_sem, mtu_sem;
-    QueueHandle_t notify_q, scan_q;
+    QueueHandle_t notify_q, scan_q, led_q;
     uint8_t fb[ESL_GICISKY_FB_SIZE];
 } ble_state_t;
 
@@ -529,8 +536,8 @@ static bool nim_write(void *ctx, esl_gicisky_chan_t chan, const uint8_t *data, s
     if (!s || !s->connected || len > 0xFFFF)
         return false;
     uint16_t h = chan == ESL_GICISKY_CMD ? s->fef1_val : s->fef2_val;
-    if (!h)
-        return false;
+    if (!h || (chan == ESL_GICISKY_CMD && !esl_gicisky_cmd_allowed(data, len)))
+        return false; /* never 19 (new address) or 20 (reboot), whoever calls */
     drain(s->write_sem);
     s->write_status = -1;
     int rc = ble_gattc_write_flat(s->conn_handle, h, data, (uint16_t)len, write_cb, s);
@@ -657,6 +664,35 @@ static void push_save_dirty(esl_push_t *p)
             esl_push_saved(p, p->tags[i].mac);
 }
 
+int ble_led_request(uint64_t mac, uint8_t model, const esl_push_led_t *led)
+{
+    if (model != ESL_MODEL_294)
+        return ESL_API_LED_NO_LED;
+    QueueHandle_t q = nim.led_q;
+    if (!q || !led)
+        return ESL_API_LED_BUSY;
+    led_req_t r = {mac, *led};
+    return xQueueSend(q, &r, 0) == pdTRUE ? ESL_API_LED_QUEUED : ESL_API_LED_BUSY;
+}
+
+/* The LED requests that came in, into the push table; then at most one sent */
+static void push_leds(esl_push_t *push)
+{
+    led_req_t r;
+    uint64_t now = (uint64_t)esp_timer_get_time() / 1000;
+    while (xQueueReceive(nim.led_q, &r, 0) == pdTRUE)
+        if (!esl_push_led(push, r.mac, &r.led, now))
+            ESP_LOGW(TAG, "%012llX: LED: not a tag this AP sends to", (unsigned long long)r.mac);
+    uint32_t sent = push->stats.led_sent;
+    uint64_t mac = 0;
+    if (esl_push_led_round(push, now, &mac)) {
+        if (push->stats.led_sent != sent)
+            ESP_LOGI(TAG, "%012llX: LED flashing", (unsigned long long)mac);
+        else
+            ESP_LOGW(TAG, "%012llX: LED request not delivered", (unsigned long long)mac);
+    }
+}
+
 static void push_task(void *arg)
 {
     (void)arg;
@@ -668,7 +704,7 @@ static void push_task(void *arg)
         return;
     }
     static EXT_RAM_BSS_ATTR esl_push_t push;
-    esl_push_out_t out = {&ble, esl_ble_send};
+    esl_push_out_t out = {&ble, esl_ble_send, esl_ble_led};
     esl_push_init(&push, &out, buf, cap);
     push_restore(&push);
 
@@ -692,6 +728,7 @@ static void push_task(void *arg)
             uint64_t now = (uint64_t)esp_timer_get_time() / 1000;
             esl_push_seen(&push, push_cfg.st, push_cfg.ls, r.mac, r.rssi, r.battery_mv, now);
         }
+        push_leds(&push);
         uint64_t now = (uint64_t)esp_timer_get_time() / 1000;
         uint32_t sent = push.stats.sent, away = push.stats.away, refused = push.stats.refused;
         unsigned n = esl_push_round(&push, push_cfg.st, push_cfg.ls, push_cfg.im, now, 1);
@@ -708,7 +745,10 @@ static void push_task(void *arg)
                          (unsigned long long)((t->next_ms > now ? t->next_ms - now : 0) / 1000));
         }
         push_save_dirty(&push);
-        vTaskDelay(pdMS_TO_TICKS(CONFIG_ESL_BLE_ROUND_MS));
+        /* the round's wait, cut short by an LED request: someone is looking for that tag */
+        led_req_t lr;
+        if (xQueuePeek(nim.led_q, &lr, pdMS_TO_TICKS(CONFIG_ESL_BLE_ROUND_MS)) == pdTRUE)
+            continue;
     }
 }
 
@@ -725,8 +765,9 @@ esp_err_t ble_start(esl_store_t *st, esl_layouts_t *ls, esl_image_t *im)
     nim.mtu_sem = xSemaphoreCreateBinary();
     nim.notify_q = xQueueCreate(16, sizeof(notify_t));
     nim.scan_q = xQueueCreate(16, sizeof(scan_report_t));
+    QueueHandle_t led_q = xQueueCreate(16, sizeof(led_req_t));
     if (!nim.conn_sem || !nim.disc_sem || !nim.setup_sem || !nim.write_sem || !nim.mtu_sem ||
-        !nim.notify_q || !nim.scan_q) {
+        !nim.notify_q || !nim.scan_q || !led_q) {
         ESP_LOGE(TAG, "no memory for the BLE queues");
         return ESP_ERR_NO_MEM;
     }
@@ -759,6 +800,7 @@ esp_err_t ble_start(esl_store_t *st, esl_layouts_t *ls, esl_image_t *im)
     ble_store_config_init();
     nimble_port_freertos_init(host_task);
 
+    nim.led_q = led_q; /* last: ble_led_request takes requests from here on */
     if (xTaskCreate(push_task, "ble_push", 8192, NULL, 5, NULL) != pdPASS) {
         ESP_LOGE(TAG, "no memory for the push task");
         return ESP_ERR_NO_MEM;

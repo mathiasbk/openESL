@@ -49,6 +49,26 @@ typedef struct {
     int8_t rssi;
 } esl_push_info_t;
 
+/* A request to flash the tag's status LED (#495): colour bits red 4, green 2, blue 1 (each
+   on or off; 7 = white), once per interval_ms for duration_s seconds. */
+#define ESL_PUSH_LED_RED   0x4u
+#define ESL_PUSH_LED_GREEN 0x2u
+#define ESL_PUSH_LED_BLUE  0x1u
+#define ESL_PUSH_LED_WHITE 0x7u
+#define ESL_PUSH_LED_INTERVAL_MIN 100u
+#define ESL_PUSH_LED_INTERVAL_MAX 10000u
+#define ESL_PUSH_LED_DURATION_MAX 600u
+/* A request that has not reached the tag by then is dropped: someone wants to find the tag now */
+#define ESL_PUSH_LED_TTL_MS (2 * 60 * 1000ULL)
+/* Tries of one request that did not reach the tag */
+#define ESL_PUSH_LED_TRIES 3
+
+typedef struct {
+    uint8_t colour;
+    uint16_t interval_ms;
+    uint32_t duration_s;
+} esl_push_led_t;
+
 typedef struct {
     void *ctx;
     /* Sends the image (len bytes as esl_render draws it for model: the black plane, then
@@ -56,6 +76,8 @@ typedef struct {
        before the call. */
     esl_push_res_t (*send)(void *ctx, uint64_t mac, uint8_t model, const uint8_t *img, size_t len,
                            esl_push_info_t *info);
+    /* Flashes the tag's LED. NULL: the transport has none (esl_push_led refuses). */
+    esl_push_res_t (*led)(void *ctx, uint64_t mac, uint8_t model, const esl_push_led_t *led);
 } esl_push_out_t;
 
 typedef struct {
@@ -70,10 +92,15 @@ typedef struct {
     uint32_t refused;  /* an image id it refused: not sent again */
     uint64_t next_ms;  /* not tried before this */
     uint64_t noted_ms; /* when the store was last told the scan heard it */
+    bool led_pending;  /* an LED request waits (esl_push_led) */
+    uint8_t led_tries; /* of it, that did not reach the tag */
+    esl_push_led_t led;
+    uint64_t led_until_ms; /* dropped when not delivered by then */
 } esl_push_tag_t;
 
 typedef struct {
     uint32_t sent, away, refused, drawn;
+    uint32_t led_sent, led_away, led_dropped;
 } esl_push_stats_t;
 
 typedef struct {
@@ -111,6 +138,18 @@ bool esl_push_seen(esl_push_t *p, esl_store_t *st, esl_layouts_t *ls, uint64_t m
    caller keeps mac and shown in NVS, then calls esl_push_saved(). */
 const esl_push_tag_t *esl_push_unsaved(const esl_push_t *p);
 void esl_push_saved(esl_push_t *p, uint64_t mac);
+
+/* Asks for the tag's LED to flash; a request already waiting for it is replaced. False
+   when the tag is not one the AP sends to, the transport has no LED, or led is out of range
+   (colour 1..7, interval ESL_PUSH_LED_INTERVAL_MIN..MAX ms, duration 1..ESL_PUSH_LED_DURATION_MAX s). */
+bool esl_push_led(esl_push_t *p, uint64_t mac, const esl_push_led_t *led, uint64_t now_ms);
+bool esl_push_led_valid(const esl_push_led_t *led);
+
+/* Sends at most one waiting LED request (before the images: someone is looking for the
+   tag). It does not wait for an image back-off: a tag that cannot be reached gets
+   ESL_PUSH_LED_TRIES tries, one a call, then the request is dropped, as it is after
+   ESL_PUSH_LED_TTL_MS. Returns 1 when it tried one (its tag in *mac, when mac is not NULL), else 0. */
+unsigned esl_push_led_round(esl_push_t *p, uint64_t now_ms, uint64_t *mac);
 
 unsigned esl_push_round(esl_push_t *p, esl_store_t *st, esl_layouts_t *ls, esl_image_t *im, uint64_t now_ms,
                         unsigned max_sends);

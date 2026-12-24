@@ -58,6 +58,16 @@ The two cards are the images the tags were sent: red, yellow, black and white in
 
    The AP draws the screen and the BLE central sends it at the tag's next round. The tag appears in the API and the dashboard as model `2.9-bwry`.
 
+4. **Find it on the shelf:** tick it in the dashboard's tag list and press **Flash LED**, or call the API. The tag's LED flashes white every 500 ms for 10 s, a few seconds later:
+
+   ```bash
+   curl -X POST http://openesl.local/api/tags/0000FFFF92852188/led \
+     -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"color": "blue", "interval_ms": 250, "duration_s": 30}'
+   ```
+
+   `color` is `red`, `green`, `blue`, `yellow`, `cyan`, `magenta` or `white`; `interval_ms` 100 to 10000; `duration_s` 1 to 600; send `{}` for the defaults. The screen keeps its picture. Needs an AP with Bluetooth on 1.0.1 or newer.
+
 ## What it can show
 
 - The designer offers the model, with the built-in `price` and `text` layouts, the example layouts (the shelf with a yellow block) and the templates (the shelf with yellow, the others red or black), in `red`, `red_invert`, `yellow` and `yellow_invert` on top of black and white.

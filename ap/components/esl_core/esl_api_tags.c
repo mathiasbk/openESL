@@ -1096,7 +1096,8 @@ static int tag_config(const esl_api_t *api, const char *method, uint64_t mac, co
     return status;
 }
 
-/* /api/tags, /api/tags/{mac}, /api/tags/{mac}/config, /api/tags/{mac}/image and /api/tags/{mac}/draw */
+/* /api/tags, /api/tags/{mac}, /api/tags/{mac}/config, /api/tags/{mac}/image, /api/tags/{mac}/draw and
+   /api/tags/{mac}/led */
 int api_route_tags(const esl_api_t *api, const esl_api_req_t *rq, esl_sb_t *out)
 {
     const char *method = rq->method, *uri = rq->uri, *body = rq->body;
@@ -1104,14 +1105,16 @@ int api_route_tags(const esl_api_t *api, const esl_api_req_t *rq, esl_sb_t *out)
     uint64_t now_ms = rq->now_ms;
     const size_t base = sizeof(PATH_TAGS) - 1;
 
-    bool collection = false, item = false, item_cfg = false, item_image = false, item_draw = false;
+    bool collection = false, item = false, item_cfg = false, item_image = false, item_draw = false, item_led = false;
     uint64_t mac = 0;
     {
         if (plen == base || (plen == base + 1 && uri[base] == '/'))
             collection = true;
         else if (uri[base] == '/') {
-            static const char cfg_suffix[] = "/config", img_suffix[] = "/image", draw_suffix[] = "/draw";
-            const size_t sl = sizeof(cfg_suffix) - 1, il = sizeof(img_suffix) - 1, dl = sizeof(draw_suffix) - 1;
+            static const char cfg_suffix[] = "/config", img_suffix[] = "/image", draw_suffix[] = "/draw",
+                              led_suffix[] = "/led";
+            const size_t sl = sizeof(cfg_suffix) - 1, il = sizeof(img_suffix) - 1, dl = sizeof(draw_suffix) - 1,
+                         ll = sizeof(led_suffix) - 1;
             size_t ml = plen - base - 1;
             if (ml == 17 && uri[base + 17] == '/')
                 ml = 16;
@@ -1127,10 +1130,14 @@ int api_route_tags(const esl_api_t *api, const esl_api_req_t *rq, esl_sb_t *out)
                        (ml == 16 + dl || uri[base + 17 + dl] == '/')) {
                 ml = 16;
                 item_draw = true;
+            } else if ((ml == 16 + ll || ml == 17 + ll) && memcmp(&uri[base + 17], led_suffix, ll) == 0 &&
+                       (ml == 16 + ll || uri[base + 17 + ll] == '/')) {
+                ml = 16;
+                item_led = true;
             }
             if (!esl_mac_parse(&uri[base + 1], ml, &mac))
                 return api_error(out, 400, "mac must be 16 hex digits");
-            item = !item_cfg && !item_image && !item_draw;
+            item = !item_cfg && !item_image && !item_draw && !item_led;
         }
     }
 
@@ -1141,6 +1148,8 @@ int api_route_tags(const esl_api_t *api, const esl_api_req_t *rq, esl_sb_t *out)
         status = api_tag_image(api, mac, rq, out);
     else if (item_draw)
         status = api_tag_draw(api, mac, rq, out);
+    else if (item_led)
+        status = api_tag_led(api, mac, rq, out);
     else if (collection && strcmp(method, "GET") == 0)
         status = get_all(api, uri, now_ms, out);
     else if (collection && strcmp(method, "PUT") == 0)

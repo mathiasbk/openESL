@@ -32,6 +32,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include "ap.h"
+#include "esl_api.h"
 #include "esl_ble.h"
 #include "esl_persist.h"
 #include "esl_push.h"
@@ -165,7 +166,14 @@ static struct {
     volatile sig_atomic_t *stop; /* the program's: the thread ends when it is set */
     pthread_t thread;
     bool running;
-} lb = {.hci = -1, .att = {.att = -1}};
+    /* LED requests from the HTTP thread (ble_led_request), taken by the BLE thread */
+    pthread_mutex_t led_lock;
+    struct {
+        uint64_t mac;
+        esl_push_led_t led;
+    } led_q[16];
+    unsigned led_n;
+} lb = {.hci = -1, .att = {.att = -1}, .led_lock = PTHREAD_MUTEX_INITIALIZER};
 
 /* ---- addresses ---- */
 
@@ -412,6 +420,8 @@ static bool att_write(att_t *a, esl_gicisky_chan_t chan, const uint8_t *data, si
     uint8_t q[520], r[64];
     if (a->att < 0 || !h || len + 3 > a->mtu || len + 3 > sizeof(q))
         return false;
+    if (chan == ESL_GICISKY_CMD && !esl_gicisky_cmd_allowed(data, len))
+        return false; /* never 19 (new address) or 20 (reboot), whoever calls */
     q[0] = ATT_WRITE_REQ;
     put16(q + 1, h);
     memcpy(q + 3, data, len);
@@ -729,6 +739,43 @@ static void push_save(void)
             esl_push_saved(&lb.push, lb.push.tags[i].mac);
 }
 
+/* ---- the LED (#495) ---- */
+
+int ble_led_request(uint64_t mac, uint8_t model, const esl_push_led_t *led)
+{
+    if (model != ESL_MODEL_294)
+        return ESL_API_LED_NO_LED;
+    if (!led)
+        return ESL_API_LED_BUSY;
+    int res = ESL_API_LED_BUSY;
+    pthread_mutex_lock(&lb.led_lock);
+    if (lb.running && lb.led_n < sizeof(lb.led_q) / sizeof(lb.led_q[0])) {
+        lb.led_q[lb.led_n].mac = mac;
+        lb.led_q[lb.led_n].led = *led;
+        lb.led_n++;
+        res = ESL_API_LED_QUEUED;
+    }
+    pthread_mutex_unlock(&lb.led_lock);
+    return res;
+}
+
+/* The requests that came in, into the push table; then at most one sent */
+static void push_leds(void)
+{
+    uint64_t now = ap_now_ms();
+    pthread_mutex_lock(&lb.led_lock);
+    for (unsigned i = 0; i < lb.led_n; i++)
+        if (!esl_push_led(&lb.push, lb.led_q[i].mac, &lb.led_q[i].led, now))
+            ap_log("ble: %012llX: LED: not a tag this AP sends to", (unsigned long long)lb.led_q[i].mac);
+    lb.led_n = 0;
+    pthread_mutex_unlock(&lb.led_lock);
+    uint32_t sent = lb.push.stats.led_sent;
+    uint64_t mac = 0;
+    if (esl_push_led_round(&lb.push, now, &mac))
+        ap_log("ble: %012llX: %s", (unsigned long long)mac,
+               lb.push.stats.led_sent != sent ? "LED flashing" : "LED request not delivered");
+}
+
 /* ---- the thread ---- */
 
 static void *ble_thread(void *arg)
@@ -737,6 +784,7 @@ static void *ble_thread(void *arg)
     uint64_t next_round = 0;
     scan_set(true);
     while (!*lb.stop) {
+        push_leds();
         uint64_t now = ap_now_ms();
         if (now >= next_round) {
             /* the adapter back after an unplug, reset or power off, and the scan set again:
@@ -804,7 +852,7 @@ bool ble_start(const char *spec, const char *data_dir, const char *tag_mac, bool
         fprintf(stderr, "openesl-ap: --ble: no memory for the push buffer\n");
         return false;
     }
-    esl_push_out_t out = {&lb.ble, esl_ble_send};
+    esl_push_out_t out = {&lb.ble, esl_ble_send, esl_ble_led};
     esl_push_init(&lb.push, &out, buf, cap);
     push_restore();
     uint64_t fixed = parse_mac(tag_mac);
@@ -815,7 +863,9 @@ bool ble_start(const char *spec, const char *data_dir, const char *tag_mac, bool
         fprintf(stderr, "openesl-ap: --ble: no thread\n");
         return false;
     }
+    pthread_mutex_lock(&lb.led_lock);
     lb.running = true;
+    pthread_mutex_unlock(&lb.led_lock);
     ap_log("ble: Bluetooth tags on hci%u (Gicisky 2.9\" BWRY)%s", dev, auto_add ? ", adding every one it hears" : "");
     return true;
 }
@@ -825,7 +875,9 @@ void ble_stop(void)
 {
     if (lb.running)
         pthread_join(lb.thread, NULL);
+    pthread_mutex_lock(&lb.led_lock);
     lb.running = false;
+    pthread_mutex_unlock(&lb.led_lock);
     if (lb.hci >= 0)
         close(lb.hci);
     lb.hci = -1;

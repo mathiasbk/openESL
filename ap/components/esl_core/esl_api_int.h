@@ -116,4 +116,6 @@ int api_tag_image(const esl_api_t *api, uint64_t mac, const esl_api_req_t *rq, e
 int api_store_picture(const esl_api_t *api, uint64_t mac, uint8_t model, uint8_t *img, esl_sb_t *out);
 
 /* esl_api_draw.c: PUT /api/tags/{mac}/draw */
+/* POST /api/tags/{mac}/led (esl_api_led.c) */
+int api_tag_led(const esl_api_t *api, uint64_t mac, const esl_api_req_t *rq, esl_sb_t *out);
 int api_tag_draw(const esl_api_t *api, uint64_t mac, const esl_api_req_t *rq, esl_sb_t *out);

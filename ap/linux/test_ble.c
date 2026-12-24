@@ -98,7 +98,7 @@ int main(void)
     CHECK(adv_model(broken, sizeof(broken)) == 0, "a field longer than the advertisement is not read");
 
     static uint8_t buf[16];
-    esl_push_out_t out = {NULL, NULL};
+    esl_push_out_t out = {NULL, NULL, NULL};
     esl_push_init(&lb.push, &out, buf, sizeof(buf));
     uint8_t ev[64] = {HCI_EVENT_PKT, EVT_LE_META, 0, LE_ADV_REPORT, 1, 0x00, 0x01, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
                       sizeof(adv)};

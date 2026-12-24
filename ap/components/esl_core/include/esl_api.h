@@ -13,6 +13,7 @@
 #include "esl_source.h"
 #include "esl_remote.h"
 #include "esl_jobs.h"
+#include "esl_push.h"
 
 /* The HTTP API from docs/protocol.md part 2, independent of the HTTP server.
  * The ESP-IDF glue (main/http_api.c) reads the request and hands it here; the
@@ -155,7 +156,20 @@ typedef struct {
     bool (*solum_stock_off)(void); /* true while the radio cannot hear SoluM stock-firmware tags (its firmware
                                       has no second PAN, esl_link_t.no_pan2): "solum-stock" moves from
                                       ap.protocols to ap.protocols_off; NULL: never */
+    /* POST /api/tags/{mac}/led (#495): hands the request to the task that talks to Bluetooth
+       tags (it may run on another thread), with the tag's model from the store. Returns
+       ESL_API_LED_*. NULL: the AP has no Bluetooth, and the endpoint answers 422. */
+    int (*led)(uint64_t mac, uint8_t model, const esl_push_led_t *led);
 } esl_api_t;
+
+#define ESL_API_LED_QUEUED 0  /* 202 */
+#define ESL_API_LED_NO_LED 1  /* not a tag with an LED (not a Bluetooth tag): 422 */
+#define ESL_API_LED_BUSY   2  /* the queue is full: 503 */
+/* What POST /api/tags/{mac}/led does with {}: white, every 500 ms for 10 s (the maker's app) */
+#define ESL_API_LED_INTERVAL_MS 500u
+#define ESL_API_LED_DURATION_S  10u
+/* "red", "green", ... for ESL_PUSH_LED_* bits; NULL for 0 */
+const char *esl_api_led_colour_name(uint8_t bits);
 
 /* Against guessing the token: after ESL_API_AUTH_TRIES wrong tokens in a row the
  * API answers 429 to every request for ESL_API_AUTH_LOCK_S seconds, without
