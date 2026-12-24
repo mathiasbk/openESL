@@ -66,7 +66,7 @@ The two cards are the images the tags were sent: red, yellow, black and white in
      -d '{"color": "blue", "interval_ms": 250, "duration_s": 30}'
    ```
 
-   `color` is `red`, `green`, `blue`, `yellow`, `cyan`, `magenta` or `white`; `interval_ms` 100 to 10000; `duration_s` 1 to 600; send `{}` for the defaults. The screen keeps its picture. Needs an AP with Bluetooth on 1.0.1 or newer.
+   `color` is `red`, `green`, `blue`, `yellow`, `cyan`, `magenta` or `white`; `interval_ms` 100 to 10000; `duration_s` 1 to 600; send `{}` for the defaults. White looks light blue on these tags. The screen keeps its picture. Needs an AP with Bluetooth on 1.0.1 or newer. From Home Assistant, the action `openesl.led` does the same ([example](https://github.com/mathiasbk/openesl-homeassistant/wiki/Flash-LED)).
 
 ## What it can show
 
