@@ -938,6 +938,28 @@ static bool since_ok(const esl_api_changes_t *ch, const char *v, size_t len, uin
     return true;
 }
 
+/* list ("openesl,solum-stock") as a JSON array, without the id skip (NULL: none);
+   *skipped (may be NULL) says whether skip was in it */
+void esl_api_protocols_json(esl_sb_t *out, const char *list, const char *skip, bool *skipped)
+{
+    bool first = true;
+    if (skipped)
+        *skipped = false;
+    esl_sb_puts(out, "[");
+    for (const char *p = list; *p;) {
+        size_t n = strcspn(p, ",");
+        if (n && skip && strlen(skip) == n && !strncmp(p, skip, n)) {
+            if (skipped)
+                *skipped = true;
+        } else if (n) {
+            esl_sb_printf(out, "%s\"%.*s\"", first ? "" : ",", (int)n, p);
+            first = false;
+        }
+        p += n + (p[n] == ',');
+    }
+    esl_sb_puts(out, "]");
+}
+
 static int get_all(const esl_api_t *api, const char *uri, uint64_t now_ms, esl_sb_t *out)
 {
     /* The list can be far larger than the buffer (ESL_API_RESP_SIZE): a
@@ -947,6 +969,16 @@ static int get_all(const esl_api_t *api, const char *uri, uint64_t now_ms, esl_s
     esl_sb_json_str(out, api->fw_version ? api->fw_version : "");
     /* which board this is (ap/boards/<board>/board.json), so a dashboard can tell two APs apart */
     esl_sb_puts(out, ",\"board\":\"" ESL_BOARD "\",\"board_name\":\"" ESL_BOARD_NAME "\"");
+    /* the tag protocols the AP speaks (its manifest: ap/protocols.json), so a dashboard or Home
+       Assistant can tell which tags it can serve */
+    esl_sb_puts(out, ",\"protocols\":");
+    /* built in, but the radio cannot serve it now (its firmware is too old): in protocols_off,
+       so a client can tell the radio needs an update */
+    bool off = false;
+    esl_api_protocols_json(out, api->protocols ? api->protocols : ESL_PROTOCOLS,
+                           api->solum_stock_off && api->solum_stock_off() ? "solum-stock" : NULL, &off);
+    if (off)
+        esl_sb_puts(out, ",\"protocols_off\":[\"solum-stock\"]");
     esl_tag_cfg_t ap;
     esl_store_tag_defaults(api->store, &ap);
     esl_channel_state_t ch;
@@ -1064,7 +1096,8 @@ static int tag_config(const esl_api_t *api, const char *method, uint64_t mac, co
     return status;
 }
 
-/* /api/tags, /api/tags/{mac}, /api/tags/{mac}/config, /api/tags/{mac}/image and /api/tags/{mac}/draw */
+/* /api/tags, /api/tags/{mac}, /api/tags/{mac}/config, /api/tags/{mac}/image, /api/tags/{mac}/draw and
+   /api/tags/{mac}/led */
 int api_route_tags(const esl_api_t *api, const esl_api_req_t *rq, esl_sb_t *out)
 {
     const char *method = rq->method, *uri = rq->uri, *body = rq->body;
@@ -1072,14 +1105,16 @@ int api_route_tags(const esl_api_t *api, const esl_api_req_t *rq, esl_sb_t *out)
     uint64_t now_ms = rq->now_ms;
     const size_t base = sizeof(PATH_TAGS) - 1;
 
-    bool collection = false, item = false, item_cfg = false, item_image = false, item_draw = false;
+    bool collection = false, item = false, item_cfg = false, item_image = false, item_draw = false, item_led = false;
     uint64_t mac = 0;
     {
         if (plen == base || (plen == base + 1 && uri[base] == '/'))
             collection = true;
         else if (uri[base] == '/') {
-            static const char cfg_suffix[] = "/config", img_suffix[] = "/image", draw_suffix[] = "/draw";
-            const size_t sl = sizeof(cfg_suffix) - 1, il = sizeof(img_suffix) - 1, dl = sizeof(draw_suffix) - 1;
+            static const char cfg_suffix[] = "/config", img_suffix[] = "/image", draw_suffix[] = "/draw",
+                              led_suffix[] = "/led";
+            const size_t sl = sizeof(cfg_suffix) - 1, il = sizeof(img_suffix) - 1, dl = sizeof(draw_suffix) - 1,
+                         ll = sizeof(led_suffix) - 1;
             size_t ml = plen - base - 1;
             if (ml == 17 && uri[base + 17] == '/')
                 ml = 16;
@@ -1095,10 +1130,14 @@ int api_route_tags(const esl_api_t *api, const esl_api_req_t *rq, esl_sb_t *out)
                        (ml == 16 + dl || uri[base + 17 + dl] == '/')) {
                 ml = 16;
                 item_draw = true;
+            } else if ((ml == 16 + ll || ml == 17 + ll) && memcmp(&uri[base + 17], led_suffix, ll) == 0 &&
+                       (ml == 16 + ll || uri[base + 17 + ll] == '/')) {
+                ml = 16;
+                item_led = true;
             }
             if (!esl_mac_parse(&uri[base + 1], ml, &mac))
                 return api_error(out, 400, "mac must be 16 hex digits");
-            item = !item_cfg && !item_image && !item_draw;
+            item = !item_cfg && !item_image && !item_draw && !item_led;
         }
     }
 
@@ -1109,6 +1148,8 @@ int api_route_tags(const esl_api_t *api, const esl_api_req_t *rq, esl_sb_t *out)
         status = api_tag_image(api, mac, rq, out);
     else if (item_draw)
         status = api_tag_draw(api, mac, rq, out);
+    else if (item_led)
+        status = api_tag_led(api, mac, rq, out);
     else if (collection && strcmp(method, "GET") == 0)
         status = get_all(api, uri, now_ms, out);
     else if (collection && strcmp(method, "PUT") == 0)

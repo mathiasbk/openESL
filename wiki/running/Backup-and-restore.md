@@ -1,6 +1,6 @@
 # Backup and restore
 
-On the [dashboard](Dashboard): **Settings → Backup → Download backup**, and **Restore from a file …** to put it back, with a choice of settings, layout files, labels and scheduled content. Or with [esl-client](esl-client):
+On the [dashboard](Dashboard): **Settings → Backup → Download backup**, and **Restore from a file …** to put it back, with a choice of settings, layout files, tags and scheduled content. Or with [esl-client](esl-client):
 
 ```sh
 python3 esl_client.py backup ap.json     # to a file
@@ -11,13 +11,13 @@ python3 esl_client.py restore ap.json --copy   # a second AP: keeps its own AP i
 
 ## What is in it
 
-The default poll interval, the webhook, the time zone, NTP server and date language, night mode and the update window (from 0.11.0), the layout files and the [font files](Font-files) they draw with, each label's content (pictures too) and own settings, the scheduled content, and the AP's id (from 0.11.0).
+The default poll interval, the webhook, the time zone, NTP server and date language, night mode and the update window (from 0.11.0), the layout files and the [font files](Font-files) they draw with, each tag's content (pictures too) and own settings, the scheduled content, and the AP's id (from 0.11.0).
 
-**The AP id:** labels with label firmware 0.11.0 or newer answer only the AP with their id ([Why labels stay connected](Why-labels-stay-connected#more-than-one-ap)). On restore, choose *In place of the AP the backup came from* (the default; esl-client without `--copy`): the AP gets the old id, and the labels take it at once. Turn the old AP off first: while it still answers its labels nearby, the restore leaves the id alone and says so (esl-client: `--force` takes it anyway). Choose *A second AP with the same setup* (`--copy`) to keep the AP's own id: the labels stay with the old AP. Take a backup after updating the AP to 0.11.0, so it has the id.
+**The AP id:** tags with tag firmware 0.11.0 or newer answer only the AP with their id ([Why tags stay connected](Why-tags-stay-connected#more-than-one-ap)). On restore, choose *In place of the AP the backup came from* (the default; esl-client without `--copy`): the AP gets the old id, and the tags take it at once. Turn the old AP off first: while it still answers its tags nearby, the restore leaves the id alone and says so (esl-client: `--force` takes it anyway). Choose *A second AP with the same setup* (`--copy`) to keep the AP's own id: the tags stay with the old AP. Take a backup after updating the AP to 0.11.0, so it has the id.
 
-**Not in it:** the WiFi password (it cannot be read back), the API token, and the radio's transmit power (it depends on the AP's antenna). Set those again on a new AP ([WiFi and API token](WiFi-and-API-token)). Labels that have only polled, with no content, are left out; they come back by themselves at their next poll.
+**Not in it:** the WiFi password (it cannot be read back), the API token, and the radio's transmit power (it depends on the AP's antenna). Set those again on a new AP ([WiFi and API token](WiFi-and-API-token)). Tags that have only polled, with no content, are left out; they come back by themselves at their next poll.
 
-**Noted, not restored:** the AP's name on the network (`openesl.local`, say) and which label firmware the AP offers. A new AP gets a name of its own, and the AP cannot give the firmware file back. `restore` prints a `note:` line for each with the command that sets it again.
+**Noted, not restored:** the AP's name on the network (`openesl.local`, say) and which tag firmware the AP offers. A new AP gets a name of its own, and the AP cannot give the firmware file back. `restore` prints a `note:` line for each with the command that sets it again.
 
 ## When to take one
 
@@ -27,6 +27,6 @@ The default poll interval, the webhook, the time zone, NTP server and date langu
 
 ## Moving to a new AP, or another board
 
-See [Moving to a new AP](Moving-to-a-new-AP): the same backup and restore, step by step, with what to do about the AP's name and label firmware.
+See [Moving to a new AP](Moving-to-a-new-AP): the same backup and restore, step by step, with what to do about the AP's name and tag firmware.
 
 The dashboard and esl-client write the same file, so one made with either goes back with the other. Restoring the same file twice changes nothing. Scheduled entries whose time has passed are skipped.

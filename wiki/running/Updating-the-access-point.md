@@ -1,6 +1,6 @@
 # Updating the access point
 
-The AP is updated over the air. It keeps its labels, layouts and settings.
+The AP is updated over the air. It keeps its tags, layouts and settings.
 
 **Take a backup first:** `esl_client.py backup ap.json` ([Backup and restore](Backup-and-restore)).
 
@@ -28,4 +28,4 @@ To go back on purpose, send the older release's `-ota.bin` the same way. If the 
 
 ## Over USB instead
 
-The [Flash AP](https://mathiasbk.github.io/openESL/#ap) tab also keeps everything on an AP that runs OpenESL ([Flashing the AP](Flashing-the-access-point#flashing-again-without-losing-anything)). Some releases need this once, for example to get room for more label models.
+The [Flash AP](https://mathiasbk.github.io/openESL/#ap) tab also keeps everything on an AP that runs OpenESL ([Flashing the AP](Flashing-the-access-point#flashing-again-without-losing-anything)). Some releases need this once, for example to get room for more tag models.

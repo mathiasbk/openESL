@@ -1,5 +1,5 @@
 // catalog.js - the template catalog: ready-made layouts in templates/ of the repository, one file
-// per template with a layout for each tag model it suits (wiki/labels/Label-templates.md).
+// per template with a layout for each tag model it suits (wiki/tags/Tag-templates.md).
 // web/templates.mjs checks them and publishes them next to the page as templates/, with an
 // index.json the designer's template picker (tplpicker.js) lists them from. Only plain functions
 // here, so the check in CI (web/test/templates.test.mjs) uses the same ones as the picker.

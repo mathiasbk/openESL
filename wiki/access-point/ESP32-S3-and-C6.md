@@ -1,10 +1,10 @@
 # ESP32-S3 + ESP32-C6
 
-**Status:** supported with a plain ESP32-C6 Super Mini as the radio. Tried on 2026-10-26 with an ESP32-S3 N16R8: four labels online, replies to their polls in about 2.3 ms, and the radio updated over the cable. The C6 with screen as the radio is experimental: not tried yet. **Labels:** 1000.
+**Status:** supported with a plain ESP32-C6 Super Mini as the radio. Tried on 2026-10-26 with an ESP32-S3 N16R8: four tags online, replies to their polls in about 2.3 ms, and the radio updated over the cable. The C6 with screen as the radio is experimental: not tried yet. **Tags:** 1000.
 
-Two boards: an ESP32-S3 with 8 MB PSRAM runs the AP (WiFi, API, dashboard, drawing), and an ESP32-C6 next to it is nothing but the label radio. WiFi never takes the radio from the labels, and each chip can have its own antenna. The S3 cannot talk to the labels without the C6: its radio does WiFi and Bluetooth, not 802.15.4.
+Two boards: an ESP32-S3 with 8 MB PSRAM runs the AP (WiFi, API, dashboard, drawing), and an ESP32-C6 next to it is nothing but the tag radio. WiFi never takes the radio from the tags, and each chip can have its own antenna. The S3 cannot talk to the tags without the C6: its radio does WiFi and Bluetooth, not 802.15.4.
 
-With room to spare, the S3 also serves the [label designer](Label-designer#getting-it-onto-the-ap) next to the [dashboard](Dashboard), working on the layouts stored on the AP. Its layouts may also hold more: twice the lines of text, boxes, lines and icons of a C6 ([Layout elements and limits](Layout-elements-and-limits)). It can also fetch the [weather](Weather) for labels by itself.
+With room to spare, the S3 also serves the [tag designer](Tag-designer#getting-it-onto-the-ap) next to the [dashboard](Dashboard), working on the layouts stored on the AP. Its layouts may also hold more: twice the lines of text, boxes, lines and icons of a C6 ([Layout elements and limits](Layout-elements-and-limits)). It can also fetch the [weather](Weather) for tags by itself.
 
 | Chip | Release file |
 |---|---|
@@ -46,7 +46,7 @@ The easiest log to read is the C6's, on its own USB port (115200 baud). It start
 | no `channel` line at all, and `rx 0 ... link errors 0` every minute | nothing from the S3 reaches the C6 | the wire from S3 GPIO17 to C6 GPIO17 (RX), GND, TX and RX swapped |
 | `channel ..` again every 2–3 seconds | the C6 hears the S3, but the S3 does not hear the C6, so it keeps sending its settings | the wire from C6 GPIO16 (TX) to S3 **GPIO18** |
 
-Since 0.8.2 the [dashboard](Dashboard) shows the radio under **Firmware**: its version, and whether the AP hears it (`radio` in `GET /api/ota`). Newer firmware also shows it in the AP facts as **Radio (C6)**, with when it was last heard, and puts a red line at the top of the dashboard when the S3 has not heard the C6 for 30 seconds. The same is `radio_lost` in the [health report and webhook](Health-and-webhook#lost-radio), and a repair in [Home Assistant](Home-Assistant). Once the C6 says `channel` only once, wake a label: on the [dashboard](Dashboard) it shows as seen just now, and `replies.polls` in `GET /api/tags` goes up.
+Since 0.8.2 the [dashboard](Dashboard) shows the radio under **Firmware**: its version, and whether the AP hears it (`radio` in `GET /api/ota`). Newer firmware also shows it in the AP facts as **Radio (C6)**, with when it was last heard, and puts a red line at the top of the dashboard when the S3 has not heard the C6 for 30 seconds. The same is `radio_lost` in the [health report and webhook](Health-and-webhook#lost-radio), and a repair in [Home Assistant](Home-Assistant). Once the C6 says `channel` only once, wake a tag: on the [dashboard](Dashboard) it shows as seen just now, and `replies.polls` in `GET /api/tags` goes up.
 
 With esptool instead: `esptool --chip esp32c6 write_flash 0 openesl-ap-radio-esp32c6-<version>.bin`.
 

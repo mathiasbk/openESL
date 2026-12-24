@@ -1847,5 +1847,52 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(self._req("GET", "/api/tags")[0], 201)        # curl: no Origin
 
 
+class SerialVectorTest(unittest.TestCase):
+    """The shared vectors in shared/test-vectors/ap-serial.json. web/test/apserial_vectors.test.mjs
+    runs the same file against js/apserial.js, so the two clients cannot drift apart."""
+
+    class Scripted(esl_client.SerialClient):
+        """SerialClient whose port is a script: the request must be the case's "host" bytes,
+        and the AP then sends its "ap" bytes and nothing more."""
+
+        def __init__(self, case, test):
+            super().__init__("scripted", timeout=0.2)
+            self.case, self.test, self.rx, self.wrote = case, test, b"", b""
+
+        def _open(self):
+            return "scripted"
+
+        def _close(self):
+            self.fd = None
+
+        def _write(self, data):
+            self.wrote += data
+            if self.wrote == self.case["host"].encode():
+                self.rx += self.case["ap"].encode()
+
+        def _read(self, n, end):
+            if len(self.rx) < n:
+                raise TimeoutError
+            out, self.rx = self.rx[:n], self.rx[n:]
+            return out
+
+    def test_vectors(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
+                            "shared", "test-vectors", "ap-serial.json")
+        with open(path, encoding="utf-8") as f:
+            cases = json.load(f)["cases"]
+        for c in cases:
+            with self.subTest(c["name"]):
+                cli = self.Scripted(c, self)
+                req = c["request"]
+                if "error" in c:
+                    with self.assertRaises(ConnectionError):
+                        cli.send(req["method"], req["path"], req["body"].encode())
+                else:
+                    status, body = cli.send(req["method"], req["path"], req["body"].encode())
+                    self.assertEqual((status, body.decode()), (c["result"]["status"], c["result"]["body"]))
+                self.assertEqual(cli.wrote.decode(), c["host"])
+
+
 if __name__ == "__main__":
     unittest.main()

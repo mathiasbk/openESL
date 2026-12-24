@@ -1,8 +1,8 @@
-# Label templates
+# Tag templates
 
-The [Label designer](Label-designer) has a library of ready-made layouts: **+ From template**. They are grouped by category (3D printer, retail and price, signs, home), each drawn on your label model with its sample text, exactly as the AP draws it. Pick one to see its fields, what each means, and whether your layout file still fits the AP with it; **Add** puts it in your file under a name the file does not have yet, with its sample text, and Undo takes it out again.
+The [Tag designer](Tag-designer) has a library of ready-made layouts: **+ From template**. They are grouped by category (3D printer, retail and price, signs, home), each drawn on your tag model with its sample text, exactly as the AP draws it. Pick one to see its fields, what each means, and whether your layout file still fits the AP with it; **Add** puts it in your file under a name the file does not have yet, with its sample text, and Undo takes it out again.
 
-Every template has the same fields in the same order on every label model, so an automation keeps working when you swap a 2.9" label for a 1.54". When you switch model in the designer with a template's layout selected, it offers to add the same template for the other model.
+Every template has the same fields in the same order on every tag model, so an automation keeps working when you swap a 2.9" tag for a 1.54". When you switch model in the designer with a template's layout selected, it offers to add the same template for the other model.
 
 The library lives in [templates/](https://github.com/mathiasbk/openESL/tree/master/templates) in the repository and is published with the web page at `https://mathiasbk.github.io/openESL/templates/index.json`. The designer on the AP itself reads it from there; without internet it offers the example layouts the AP carries instead.
 
@@ -11,7 +11,7 @@ The library lives in [templates/](https://github.com/mathiasbk/openESL/tree/mast
 A template must work for anyone, not for one device, shop or product:
 
 - **No fixed brand, model, product, material or person names** in a layout: not "PRUSA", not "PLA Galaxy Black". Every such value is a field that your software or Home Assistant fills in.
-- Only generic labels that mean the same to everyone may be fixed text, such as `%`, `°C`, "Nozzle / bed" or "kr".
+- Only generic tags that mean the same to everyone may be fixed text, such as `%`, `°C`, "Nozzle / bed" or "kr".
 - Realistic values go in `_sample` only. They are what the preview shows.
 
 Reviews of template pull requests check this.
@@ -61,7 +61,7 @@ A template is one JSON file, `templates/<category>/<id>.json`, and a pull reques
 | `tags` | optional words the search finds it by |
 | `docs` | optional: a file in the repository that tells how to fill it, such as `docs/home-assistant.md` |
 | `fields` | every field of the layout, in the order clients send them, each with what it means in plain words |
-| `variants` | one per label model, by its name in `shared/models.json` (`"2.9"`, `"1.54"`) |
+| `variants` | one per tag model, by its name in `shared/models.json` (`"2.9"`, `"1.54"`) |
 | `layout` | a layout exactly as in a layout file ([docs/protocol.md, part 3](https://github.com/mathiasbk/openESL/blob/master/docs/protocol.md)), with `_sample`: one sample text per field |
 | `icons` | optional: the pictures the layout uses, as in a layout file. The designer adds them to the file, renamed if the file has another picture by that name |
 | `note` | optional: something about this model only, such as "31 spaces in bar fill the frame" |
@@ -80,8 +80,8 @@ Keep a template well within one file's budget, so it can be combined with others
 
 A template-only change builds no firmware and changes no firmware version: the AP does not carry the library.
 
-## A variant for another label model
+## A variant for another tag model
 
 A layout is drawn for one screen: 296×128 and 200×200 want different arrangements, so there is no automatic scaling. To add a model to a template, add a variant under its name in `variants` with a layout made for that screen and the same fields in the same order. A model with the same screen as one that has a variant can use `"same_as"` instead, and so can a model with red for a black/white variant of the same size.
 
-When a new label model is added to `shared/models.json`, `python web/build.py` lists the templates that have no variant for it yet. The designer shows those greyed out with **All models** on, with a link to ask for the missing variant.
+When a new tag model is added to `shared/models.json`, `python web/build.py` lists the templates that have no variant for it yet. The designer shows those greyed out with **All models** on, with a link to ask for the missing variant.

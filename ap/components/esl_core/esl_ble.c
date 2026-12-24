@@ -27,3 +27,18 @@ esl_push_res_t esl_ble_send(void *ctx, uint64_t mac, uint8_t model, const uint8_
     b->disconnect(b->ctx);
     return res;
 }
+
+esl_push_res_t esl_ble_led(void *ctx, uint64_t mac, uint8_t model, const esl_push_led_t *led)
+{
+    esl_ble_t *b = ctx;
+    if (!b || !led || !b->connect || !b->disconnect || !b->write || !b->wait)
+        return ESL_PUSH_AWAY;
+    if (b->model && model != b->model)
+        return ESL_PUSH_REFUSED;
+    if (!b->connect(b->ctx, mac))
+        return ESL_PUSH_AWAY;
+    const esl_gicisky_io_t io = {b->ctx, b->write, b->wait};
+    esl_gicisky_res_t r = esl_gicisky_led(&io, led->colour, led->interval_ms, led->duration_s);
+    b->disconnect(b->ctx);
+    return r == ESL_GICISKY_SENT ? ESL_PUSH_SENT : r == ESL_GICISKY_REFUSED ? ESL_PUSH_REFUSED : ESL_PUSH_AWAY;
+}

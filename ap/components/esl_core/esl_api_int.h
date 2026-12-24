@@ -18,6 +18,13 @@
 #ifndef ESL_BOARD_NAME
 #define ESL_BOARD_NAME "host"
 #endif
+/* The tag protocols this build has, comma-separated (ap/protocols.json; ap/CMakeLists.txt
+ * passes the board's manifest, ap/manifest.py) */
+#ifndef ESL_PROTOCOLS
+#define ESL_PROTOCOLS "openesl"
+#endif
+/* A comma-separated list of protocol ids (ESL_PROTOCOLS) as a JSON array of strings */
+void esl_api_protocols_json(esl_sb_t *out, const char *list, const char *skip, bool *skipped);
 
 /* The paths, as ap/test/openapi/check_openapi.py reads them */
 #define PATH_TAGS "/api/tags"
@@ -109,4 +116,6 @@ int api_tag_image(const esl_api_t *api, uint64_t mac, const esl_api_req_t *rq, e
 int api_store_picture(const esl_api_t *api, uint64_t mac, uint8_t model, uint8_t *img, esl_sb_t *out);
 
 /* esl_api_draw.c: PUT /api/tags/{mac}/draw */
+/* POST /api/tags/{mac}/led (esl_api_led.c) */
+int api_tag_led(const esl_api_t *api, uint64_t mac, const esl_api_req_t *rq, esl_sb_t *out);
 int api_tag_draw(const esl_api_t *api, uint64_t mac, const esl_api_req_t *rq, esl_sb_t *out);

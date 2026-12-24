@@ -175,6 +175,12 @@ class Client:
     def delete_tag(self, mac):
         return self._request("DELETE", f"/api/tags/{mac}")
 
+    def flash_led(self, mac, color=None, interval_ms=None, duration_s=None):
+        """A Bluetooth tag's LED flashes (AP 1.0.1 and later, with Bluetooth): {} = white, 500 ms, 10 s"""
+        body = {k: v for k, v in (("color", color), ("interval_ms", interval_ms), ("duration_s", duration_s))
+                if v is not None}
+        return self._request("POST", f"/api/tags/{mac}/led", body)
+
     def tag_image(self, mac):
         """The tag's screen as the AP draws it: width, height, and data (base64)"""
         return self._request("GET", f"/api/tags/{mac}/image")
@@ -462,12 +468,20 @@ class SerialClient(Client):
                 while True:
                     line = self._readline(end)
                     i = line.find(prefix)
-                    if i >= 0:
-                        break
-                head = line[i + len(prefix):].split(b" ", 2)
-                status, length = int(head[0]), head[1]
-                more = length.endswith(b"+")
-                length = int(length.rstrip(b"+"))
+                    if i < 0:
+                        continue
+                    head = line[i + len(prefix):].split(b" ", 2)
+                    # A log line with "@ESL <seq> " in it but no status and length after
+                    # (an echo of the request, say) is skipped, as js/apserial.js does. Both
+                    # fields are plain digits (int() would also take " 5", "+5" or "1_0")
+                    if len(head) < 2:
+                        continue
+                    more = head[1].endswith(b"+")
+                    ln = head[1][:-1] if more else head[1]
+                    if not (head[0].isdigit() and ln.isdigit()):
+                        continue
+                    status, length = int(head[0]), int(ln)
+                    break
                 # The body may contain newlines: take exactly length bytes
                 payload = (head[2] if len(head) > 2 else b"")
                 if len(payload) < length + 1:
@@ -1929,7 +1943,7 @@ def restore(cli, b, dry_run=False, now=None, copy=False, force=False):
             lines.append(f"note: this AP keeps its own id {cur['ap_id']}; the tags of AP {ap_id} stay with that AP "
                          "(config --adopt takes them over)")
         elif cur["ap_id"] != ap_id:  # the same id: the same AP, and an adopt that runs stays
-            # a label of an AP that is off polls with lost 0 only once (an interval at most): 3 min tells them apart
+            # a tag of an AP that is off polls with lost 0 only once (an interval at most): 3 min tells them apart
             alive = [a for a in (cli.health().get("other_aps") or []) if a.get("ap_id") == ap_id
                      and not a.get("lost_long") and a.get("answered_s_ago") is not None and a["answered_s_ago"] < 180]
             if alive and not force:
@@ -2068,6 +2082,11 @@ def main(argv=None):
     s.add_argument("--set", action="store_true")
     s = sub.add_parser("delete", help="remove a tag from the AP")
     s.add_argument("mac", type=norm_mac)
+    s = sub.add_parser("led", help="flash a Bluetooth tag's LED, to find it (AP 1.0.1 and later, with Bluetooth)")
+    s.add_argument("mac", type=norm_mac)
+    s.add_argument("--color", choices=["red", "green", "blue", "yellow", "cyan", "magenta", "white"])
+    s.add_argument("--interval-ms", type=int, help="one flash every this many ms (100-10000, default 500)")
+    s.add_argument("--duration-s", type=int, help="for this many seconds (1-600, default 10)")
     sub.add_parser("layouts", help="list layout files per model")
     s = sub.add_parser("layout-put", help="upload a layout file for a model")
     s.add_argument("model", choices=MODELS)
@@ -2153,8 +2172,8 @@ def main(argv=None):
     s.add_argument("--force", action="store_true", help="take the backup's AP id even while that AP still answers "
                                                        "its tags here")
 
-    s = sub.add_parser("mac", help="the MAC of a tag from the number under the barcode on its label (no AP needed)")
-    s.add_argument("barcode", help="the 12 digits on the label, e.g. 020663461013")
+    s = sub.add_parser("mac", help="the MAC of a tag from the number under its barcode (no AP needed)")
+    s.add_argument("barcode", help="the 12 digits under the barcode, e.g. 020663461013")
     s.add_argument("--model", choices=sorted(MODEL_MAC_CODE), help="the tag's size; without it, every model")
     s = sub.add_parser("wifi", help="show the AP's WiFi, or set the network it joins")
     s.add_argument("ssid", nargs="?", help="network to join; \"\" forgets the saved one")
@@ -2258,6 +2277,10 @@ def main(argv=None):
         elif args.cmd == "delete":
             cli.delete_tag(args.mac)
             print(f"{args.mac} deleted")
+        elif args.cmd == "led":
+            r = cli.flash_led(args.mac, args.color, args.interval_ms, args.duration_s)
+            print(f"{args.mac}: LED {r.get('color')} every {r.get('interval_ms')} ms for {r.get('duration_s')} s, "
+                  "in a few seconds")
         elif args.cmd == "health":
             return print_health(cli.health(args.silent_s, args.battery_mv))
         elif args.cmd == "config":

@@ -225,8 +225,72 @@ static void test_gicisky_send(void)
     CHECK_INT(esl_gicisky_send(&io, fb, sizeof fb - 1), ESL_GICISKY_AWAY);
 }
 
+/* The status LED (#495) and the FEF1 guard against 19 (new address) and 20 (reboot) */
+static struct {
+    unsigned writes, waits;
+    uint8_t sent[16];
+    size_t sent_len;
+    bool echo_ok;
+} led;
+
+static bool led_write(void *ctx, esl_gicisky_chan_t chan, const uint8_t *data, size_t len)
+{
+    (void)ctx;
+    led.writes++;
+    CHECK_INT(chan, ESL_GICISKY_CMD);
+    led.sent_len = len < sizeof led.sent ? len : sizeof led.sent;
+    memcpy(led.sent, data, led.sent_len);
+    return true;
+}
+
+static bool led_wait(void *ctx, const uint8_t *prefix, size_t len)
+{
+    (void)ctx;
+    led.waits++;
+    /* the tag echoes the frame */
+    return led.echo_ok && len == led.sent_len && memcmp(prefix, led.sent, len) == 0;
+}
+
+static void test_gicisky_led(void)
+{
+    static const esl_gicisky_io_t io = {NULL, led_write, led_wait};
+    uint8_t f[ESL_GICISKY_LED_LEN];
+    /* the maker's app: white every 500 ms for 10 s */
+    esl_gicisky_led_frame(ESL_GICISKY_LED_RED | ESL_GICISKY_LED_GREEN | ESL_GICISKY_LED_BLUE, 500, 10, f);
+    CHECK_MEM(f, "\x22\xff\xff\xff\xf4\x01\x0a\x00\x00\x00", 10);
+    esl_gicisky_led_frame(ESL_GICISKY_LED_RED, 0x1234, 0x01020304u, f);
+    CHECK_MEM(f, "\x22\xff\x00\x00\x34\x12\x04\x03\x02\x01", 10);
+    esl_gicisky_led_frame(ESL_GICISKY_LED_GREEN | ESL_GICISKY_LED_BLUE, 100, 1, f);
+    CHECK_MEM(f, "\x22\x00\xff\xff\x64\x00\x01\x00\x00\x00", 10);
+
+    memset(&led, 0, sizeof led);
+    led.echo_ok = true;
+    CHECK_INT(esl_gicisky_led(&io, ESL_GICISKY_LED_BLUE, 500, 10), ESL_GICISKY_SENT);
+    CHECK_INT(led.writes, 1);
+    CHECK_INT(led.waits, 1);
+    CHECK_INT(led.sent_len, 10);
+    CHECK_MEM(led.sent, "\x22\x00\x00\xff\xf4\x01\x0a\x00\x00\x00", 10);
+    led.echo_ok = false; /* no echo: not reached */
+    CHECK_INT(esl_gicisky_led(&io, ESL_GICISKY_LED_BLUE, 500, 10), ESL_GICISKY_AWAY);
+    CHECK_INT(esl_gicisky_led(NULL, ESL_GICISKY_LED_BLUE, 500, 10), ESL_GICISKY_AWAY);
+
+    /* only the opcodes this module sends may go to FEF1 */
+    CHECK(esl_gicisky_cmd_allowed((const uint8_t *)"\x01", 1));
+    CHECK(esl_gicisky_cmd_allowed((const uint8_t *)"\x02\x00\x25\x00\x00\x00\x00\x00", 8));
+    CHECK(esl_gicisky_cmd_allowed((const uint8_t *)"\x03", 1));
+    CHECK(esl_gicisky_cmd_allowed(f, sizeof f));
+    CHECK(!esl_gicisky_cmd_allowed((const uint8_t *)"\x19", 1));
+    CHECK(!esl_gicisky_cmd_allowed((const uint8_t *)"\x19\x01\x02\x03\x04\x05\x06", 7));
+    CHECK(!esl_gicisky_cmd_allowed((const uint8_t *)"\x20", 1));
+    CHECK(!esl_gicisky_cmd_allowed((const uint8_t *)"\x30\x00\x00\xff\x00\x00", 6));
+    CHECK(!esl_gicisky_cmd_allowed(f, sizeof f - 1));
+    CHECK(!esl_gicisky_cmd_allowed(NULL, 1));
+    CHECK(!esl_gicisky_cmd_allowed(f, 0));
+}
+
 void test_gicisky(void)
 {
+    test_gicisky_led();
     test_gicisky_pack();
     test_gicisky_logical();
     test_gicisky_send();

@@ -1,26 +1,26 @@
 # Linux AP
 
-**Status:** experimental. It has run on hardware with a few test labels per radio (below), not yet for weeks or with many labels. **Labels:** set by the computer it runs on. **Release files:** `openesl-ap-linux-<arch>-<version>` (from 0.11.0), and `openesl-ap-radio-esp32c6-usb-<version>.bin` for its C6 radio.
+**Status:** experimental. It has run on hardware with a few test tags per radio (below), not yet for weeks or with many tags. **Tags:** set by the computer it runs on. **Release files:** `openesl-ap-linux-<arch>-<version>` (from 0.11.0), and `openesl-ap-radio-esp32c6-usb-<version>.bin` for its C6 radio.
 
-`openesl-ap` is the access point as an ordinary Linux program. It runs on a Raspberry Pi, a mini PC, a server or another Linux computer, and has the same HTTP API and dashboard as the ESP32 boards, so the web page, [esl-client](esl-client) and [Home Assistant](Home-Assistant) work with it unchanged. The labels are the same, with the same firmware.
+`openesl-ap` is the access point as an ordinary Linux program. It runs on a Raspberry Pi, a mini PC, a server or another Linux computer, and has the same HTTP API and dashboard as the ESP32 boards, so the web page, [esl-client](esl-client) and [Home Assistant](Home-Assistant) work with it unchanged. The tags are the same, with the same firmware.
 
 The computer has no 802.15.4 radio of its own, so the program uses one of these:
 
 | Radio | What it is | Tried on hardware |
 |---|---|---|
-| **ESP32-C6 on USB** | A C6 Super Mini with the radio firmware for USB, plugged into the computer. The usual choice. | yes: three test labels (2.9" and 1.54") on a PC, unplugging and plugging the C6 back in included |
-| **The modem of an ESL gateway** | Some shop gateways that run Linux have an 802.15.4 modem behind an SPI driver. `openesl-ap` can use it, so the gateway runs openESL itself. | yes: test labels on one such gateway, including moving channel while running |
-| **Extra ESP32-C6 radios over WiFi** | Up to three [network radios](ESP32-S3-with-wireless-C6) beside the radio above, each on its own channel, for rooms the first radio does not reach. Same firmware and same limits as with an S3, and not secure yet. | yes: a few test labels on one PC with network radios |
-| **Only ESP32-C6 radios over WiFi** (`--radio none`) | No radio on the computer: up to four network radios, the first on the AP's channel, as with an S3. For a computer that sits where no label is. | in CI, with radios the tests play |
-| **Simulated labels** (`--radio sim`) | Labels inside the program, to try the dashboard and the API with no hardware. | runs in CI |
+| **ESP32-C6 on USB** | A C6 Super Mini with the radio firmware for USB, plugged into the computer. The usual choice. | yes: three test tags (2.9" and 1.54") on a PC, unplugging and plugging the C6 back in included |
+| **The modem of an ESL gateway** | Some shop gateways that run Linux have an 802.15.4 modem behind an SPI driver. `openesl-ap` can use it, so the gateway runs openESL itself. | yes: test tags on one such gateway, including moving channel while running |
+| **Extra ESP32-C6 radios over WiFi** | Up to three [network radios](ESP32-S3-with-wireless-C6) beside the radio above, each on its own channel, for rooms the first radio does not reach. Same firmware and same limits as with an S3, and not secure yet. | yes: a few test tags on one PC with network radios |
+| **Only ESP32-C6 radios over WiFi** (`--radio none`) | No radio on the computer: up to four network radios, the first on the AP's channel, as with an S3. For a computer that sits where no tag is. | in CI, with radios the tests play |
+| **Simulated tags** (`--radio sim`) | Tags inside the program, to try the dashboard and the API with no hardware. | runs in CI |
 
-The usual setup has one radio on the computer (the C6 on USB, or a gateway's modem), and radios over WiFi are added to it. Without one, start it with `--netradio 4553` and no `--radio` (or `--radio none`): the radios over WiFi then serve every label.
+The usual setup has one radio on the computer (the C6 on USB, or a gateway's modem), and radios over WiFi are added to it. Without one, start it with `--netradio 4553` and no `--radio` (or `--radio none`): the radios over WiFi then serve every tag.
 
 ## Compared with the ESP32 boards
 
-- **More room:** how many labels depends on the computer, not on a small chip; the label designer on the AP's own page (Design tab), and data in files: back it up from the dashboard as on any AP, or copy its data folder while it is stopped.
+- **More room:** how many tags depends on the computer, not on a small chip; the tag designer on the AP's own page (Design tab), and data in files: back it up from the dashboard as on any AP, or copy its data folder while it is stopped.
 - **No WiFi setup:** the computer has its own network. The API token is made at the first start and kept in a file.
-- **Not there yet:** the webhook, data sources such as [weather](Weather) or [electricity price](Electricity-price). Labels get firmware updates as usual.
+- **Not there yet:** the webhook, data sources such as [weather](Weather) or [electricity price](Electricity-price). Tags get firmware updates as usual.
 
 ## Setting it up
 
@@ -39,7 +39,7 @@ The usual setup has one radio on the computer (the C6 on USB, or a gateway's mod
 
 **Updating:** send the new `openesl-ap-linux-<arch>-<version>` file to the AP with `POST /api/ota` (`curl --data-binary @file`, with the token); it restarts into it by itself. The dashboard's Firmware page does the same with one button once a newer release is out (a dashboard newer than 0.11.0: it picks the file for your computer and says when the new version has confirmed itself, or that the old one came back). You can also stop the service and replace the file by hand. In Docker, pull the new image instead.
 
-Start a new Linux AP on another radio channel than any AP you already use (`--channel`): a new AP takes over any lost label on its channel for its first 14 days.
+Start a new Linux AP on another radio channel than any AP you already use (`--channel`): a new AP takes over any lost tag on its channel for its first 14 days.
 
 **In Docker:** from 0.11.0 every release publishes an image for amd64, arm64 and armv7 (a Raspberry Pi too). Give it the C6 and a folder for its data:
 
@@ -52,10 +52,10 @@ docker run -d --name openesl --restart unless-stopped -p 80:80 \
     ghcr.io/mathiasbk/openesl-ap:latest --radio uart:/dev/ttyACM0
 ```
 
-It runs as your own user, so the token is readable in `~/openesl/token`, and with your computer's time zone, which night mode, the update window and dates on the labels need. The dashboard is at `http://<computer>/dashboard`. Updating is `docker pull` and a new container with the same folder. More, including network radios and building the image yourself: [docs/linux-ap.md](https://github.com/mathiasbk/openESL/blob/master/docs/linux-ap.md#in-docker).
+It runs as your own user, so the token is readable in `~/openesl/token`, and with your computer's time zone, which night mode, the update window and dates on the tags need. The dashboard is at `http://<computer>/dashboard`. Updating is `docker pull` and a new container with the same folder. More, including network radios and building the image yourself: [docs/linux-ap.md](https://github.com/mathiasbk/openESL/blob/master/docs/linux-ap.md#in-docker).
 
 **Radios over WiFi:** start the program with `--netradio 4553` as well (with no `--radio` when the computer has no radio of its own), then on the Flash AP tab pick **Linux + C6 radio** and **Extra C6 over WiFi** for each radio. Type the computer's address when the page asks: the Linux AP does not announce itself on the network the way an S3 does.
 
-**Moving from an ESP32 AP:** take a backup on the old AP and restore it with `esl-client restore`. The labels follow without being paired again ([Moving to a new AP](Moving-to-a-new-AP)).
+**Moving from an ESP32 AP:** take a backup on the old AP and restore it with `esl-client restore`. The tags follow without being paired again ([Moving to a new AP](Moving-to-a-new-AP)).
 
 All the options, the data directory and the details of each radio: [docs/linux-ap.md](https://github.com/mathiasbk/openESL/blob/master/docs/linux-ap.md).

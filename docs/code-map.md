@@ -23,7 +23,7 @@ Where the code for what lives, how the parts talk to each other, and where to st
 3. When the tag polls, `esl_radio` answers. If the tag's picture is out of date, `esl_render` draws the screen and `esl_image` sends it in blocks.
 4. The tag stores the picture in its SPI flash and shows it. It only shows pictures and never draws layouts itself.
 
-The AP can also answer SoluM labels that still run the vendor's own firmware: `esl_solum_stock` speaks that protocol next to openESL's, with the same store, drawing and image code ([ap/README.md](../ap/README.md), "SoluM stock-firmware tags").
+The AP can also answer SoluM tags that still run the vendor's own firmware: `esl_solum_stock` speaks that protocol next to openESL's, with the same store, drawing and image code ([ap/README.md](../ap/README.md), "SoluM stock-firmware tags").
 
 The protocol in detail: [protocol.md](protocol.md). The reasons behind the design: [architecture.md](architecture.md).
 
@@ -43,7 +43,7 @@ The protocol in detail: [protocol.md](protocol.md). The reasons behind the desig
 | `tag/test/` | Host tests of the tag firmware against fake hardware | [tag/README.md](../tag/README.md#build-and-test) |
 | `shared/` | `proto.h` (radio messages) and `models.json` (tag models) | [shared/README.md](../shared/README.md) |
 | `sim/` | The tag firmware and the AP core together on the PC, with a simulated radio and clock | [sim/README.md](../sim/README.md) |
-| `web/` | The web page: label designer, tag and AP flashers, dashboard, API docs | [web/README.md](../web/README.md) |
+| `web/` | The web page: tag designer, tag and AP flashers, dashboard, API docs | [web/README.md](../web/README.md) |
 | `web/wasm/` | The AP's own drawing code built to WebAssembly, so the designer's preview is exactly what the AP draws | [web/README.md](../web/README.md#the-preview-is-the-aps-own-drawing) |
 | `templates/` | The designer's template library | [templates/README.md](../templates/README.md) |
 | `tools/esl-client/` | Command-line client for the API, backup and restore, tag OTA, and the bridge the web page uses | [tools/esl-client/README.md](../tools/esl-client/README.md) |
@@ -59,7 +59,7 @@ The protocol in detail: [protocol.md](protocol.md). The reasons behind the desig
 | How a layout is drawn | `esl_render.c`, and `esl_layout_compile.c` for the checks on the JSON. The web preview uses the same code. |
 | What a tag is sent and when | `esl_store.c` (what is next for a tag) and `esl_radio.c` (the reply to a frame) |
 | Bluetooth tags (the AP sends to them) | `esl_push.c`, `esl_gicisky.c`, `esl_ble.c`, `ap/main/ble.c` (NimBLE), and [ble-tags.md](ble-tags.md); the Gicisky 2.9" BWRY protocol is in [gicisky-296-bwry.md](gicisky-296-bwry.md) |
-| A second tag protocol (a label on the vendor's own firmware) | `esl_solum_stock.c` and `esl_link.h`, plus [ap/README.md](../ap/README.md), "SoluM stock-firmware tags" |
+| A second tag protocol (a tag on the vendor's own firmware) | `esl_solum_stock.c` and `esl_link.h`, plus [ap/README.md](../ap/README.md), "SoluM stock-firmware tags" |
 | A radio message | `shared/proto.h` and [protocol.md](protocol.md) part 1, then both `tag/src/proto.c` and `esl_proto.c`. Older tags must keep working. |
 | The tag's behaviour (polling, status screens, OTA) | `tag/src/app.c`, `status.c`, `ota.c`; what it does on the air is in [tag-radio.md](tag-radio.md) |
 | A new tag model | `shared/models.json` and `tag/src/panels/`, see the wiki page "Adding hardware" |

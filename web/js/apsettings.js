@@ -565,19 +565,19 @@ export function initSettings({ getClient, refresh, overUsb = () => false, onToke
     },
   });
 
-  // ---- Radio: labels of other APs (#390): this AP's id, and adopt ----
+  // ---- Radio: tags of other APs (#390): this AP's id, and adopt ----
   const adoptSel = $("set-adopt-sel");
-  const ADOPT_NOTE = "Each AP has its own id, and a label answers only to the AP it belongs to, so a neighbouring AP " +
-    "does not take it while its own is off for a while. To move labels here from an AP that is gone, take them over: " +
-    "a label is taken once it has been without its own AP for an hour. It stops by itself after 14 days.";
+  const ADOPT_NOTE = "Each AP has its own id, and a tag answers only to the AP it belongs to, so a neighbouring AP " +
+    "does not take it while its own is off for a while. To move tags here from an AP that is gone, take them over: " +
+    "a tag is taken once it has been without its own AP for an hour. It stops by itself after 14 days.";
   const renderAdopt = () => {
     const c = last?.config, others = last?.health?.other_aps || [];
     $("set-adopt-field").hidden = !c?.ap_id;
     if (!c?.ap_id) return;
-    const opts = [["", "Off: only this AP's own labels"], ["all", "Take over lost labels of any AP"],
-      ...others.map((a) => [a.ap_id, `Take over lost labels of AP ${a.ap_id}`])];
+    const opts = [["", "Off: only this AP's own tags"], ["all", "Take over lost tags of any AP"],
+      ...others.map((a) => [a.ap_id, `Take over lost tags of AP ${a.ap_id}`])];
     if (c.adopt && c.adopt !== "all" && !others.some((a) => a.ap_id === c.adopt))
-      opts.push([c.adopt, `Take over lost labels of AP ${c.adopt}`]);
+      opts.push([c.adopt, `Take over lost tags of AP ${c.adopt}`]);
     const keep = document.activeElement === adoptSel ? adoptSel.value : c.adopt || "";
     const key = JSON.stringify(opts);
     if (adoptSel.dataset.opts !== key) { // rebuilt only when they change: that closes an open list
@@ -596,7 +596,7 @@ export function initSettings({ getClient, refresh, overUsb = () => false, onToke
       return say("set-radio-msg", v ? "Already on: it ends by itself after 14 days." : "Already off.", "ok");
     try {
       await client.call("PUT", "/api/config", { adopt: v });
-      say("set-radio-msg", v ? "Saved. Labels are taken over once they have been without their own AP for an hour." : "Saved. Only this AP's own labels are answered.", "ok");
+      say("set-radio-msg", v ? "Saved. Tags are taken over once they have been without their own AP for an hour." : "Saved. Only this AP's own tags are answered.", "ok");
       refresh();
     } catch (e) {
       say("set-radio-msg", "Not saved: " + e.message, "error");

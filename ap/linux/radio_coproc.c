@@ -45,6 +45,7 @@ static struct {
     int64_t last_heard_us, last_ping_us, last_read_us, last_stats_us, last_open_us;
     int64_t down_since_us, last_reset_us; /* the link down (or the port opened) since; the last reset */
     unsigned lost, resent;     /* from TX_DONE, counted into the link's stats at the next send() */
+    esl_link_t *link;          /* the link co_open() filled in (its no_pan2) */
 } co = {.fd = -1};
 
 static void port_send(const uint8_t *f, size_t n)
@@ -98,6 +99,15 @@ static void on_hello(const esl_coproc_hello_t *h)
     if (!co.up)
         ap_log("radio %u.%u up on channel %u, PAN 0x%04X, %d dBm", h->fw >> 8, h->fw & 0xFF, co.cfg.channel,
                co.cfg.pan, co.cfg.tx_power);
+    /* once, whenever a HELLO for our settings comes without it (an old radio echoes the flags);
+       the link's no_pan2 follows every HELLO, so a radio updated to firmware with it clears it */
+    co.link->no_pan2 = (co.cfg.flags & ESL_COPROC_CFG_PAN2) && !(h->features & ESL_COPROC_FEAT_PAN2);
+    static bool warned_pan2;
+    if (!warned_pan2 && co.link->no_pan2) {
+        warned_pan2 = true;
+        ap_log("the radio's firmware has no second PAN: SoluM stock-firmware tags are not heard until it is "
+               "updated (the radio's c6-usb image)");
+    }
     co.up = true;
 }
 
@@ -332,7 +342,9 @@ static int co_send(esl_link_t *l, const uint8_t *psdu, size_t len, const esl_lin
     co.resent = 0;
     if (!co.up)
         return -1;
-    size_t n = esl_coproc_encode_tx(f, (uint8_t)req->ref, psdu, len);
+    /* one fragment of a burst is timed from now, not from the frame that started it */
+    uint8_t ref = req->ref == ESL_LINK_REF_NOW ? ESL_COPROC_REF_NONE : (uint8_t)req->ref;
+    size_t n = esl_coproc_encode_tx(f, ref, psdu, len);
     if (!n)
         return -1;
     esl_link_sending(l, req, ap_clock_us());
@@ -366,6 +378,17 @@ static int co_set_tx_power(esl_link_t *l, int8_t dbm)
     return 0;
 }
 
+/* A second PAN on the radio (multi-PAN, esl_link_t.add_pan), sent with the CONFIG from now on */
+static int co_add_pan(esl_link_t *l, uint16_t pan, const uint8_t ext_addr[8])
+{
+    (void)l;
+    co.cfg.pan2 = pan;
+    memcpy(co.cfg.ext2, ext_addr, sizeof(co.cfg.ext2));
+    co.cfg.flags |= ESL_COPROC_CFG_PAN2;
+    send_config();
+    return 0;
+}
+
 static int co_open(esl_link_t *l, const char *arg)
 {
     if (!*arg) {
@@ -383,7 +406,9 @@ static int co_open(esl_link_t *l, const char *arg)
     l->send = co_send;
     l->set_channel = co_set_channel;
     l->set_tx_power = co_set_tx_power;
+    l->add_pan = co_add_pan;
     l->ctx = &co;
+    co.link = l;
     return 0;
 }
 

@@ -16,7 +16,7 @@ import { initLayouts } from "./aplayouts.js";
 import { initDashNav, showPart, navBadge, navNote } from "./dashnav.js";
 import { openRenderer, draw, LAYOUT_TEXT, FLAG_FRAME } from "./renderframe.js";
 import { trackRollout, modelTrial, firstTag, apCanChoose, rolloutQuestion, verNum, ROLLOUT_POLLS } from "./rollout.js";
-import { firmwareKind, sendTagFirmware, chooseTagFirmware, sendApFirmware, tagFirmwareRows, tagUpdate, tagFirmwarePlan, waitApBack, apImageFor, apSendQuestion, cmpVersion, radioImageFor, radioSendQuestion, sendRadioFirmware, waitRadioBack, isLinuxAp, linuxImageFor, linuxBlocked, linuxSendQuestion, sendLinuxAp, waitLinuxBack } from "./fwupload.js";
+import { firmwareKind, sendTagFirmware, chooseTagFirmware, sendApFirmware, tagFirmwareRows, tagUpdate, tagFirmwarePlan, waitApBack, apImageFor, isBleAp, apSendQuestion, cmpVersion, radioImageFor, radioSendQuestion, sendRadioFirmware, waitRadioBack, isLinuxAp, linuxImageFor, linuxBlocked, linuxSendQuestion, sendLinuxAp, waitLinuxBack } from "./fwupload.js";
 
 const $ = (id) => document.getElementById(id);
 const REFRESH_MS = 10000;
@@ -685,6 +685,7 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
   let stBusy = false; // text going to the ticked tags
   const stSel = new Set(store.get("st.macs").split(",").filter(Boolean)); // kept across refreshes
   const stTags = () => (last?.list.tags || []).filter((t) => stSel.has(t.mac));
+  const stLedTags = (tags = stTags()) => tags.filter((t) => TAG_MODELS[t.model]?.radio === "ble");
   const stRows = (tags = stTags()) => infoRows(tags, stLines(), {
     days: Number($("st-days").value) || 1, frame: $("st-frame").checked,
     ap: last?.list.ap, wifi: last?.wifi, total: last?.list.tags.length, lang: dateLang(last?.config),
@@ -745,6 +746,9 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
     $("st-bar").hidden = $("st-form").hidden = !n;
     $("st-hint").hidden = !!n;
     $("st-forget").disabled = !client || sending || stBusy;
+    // only a Bluetooth tag has an LED the AP can flash (#495)
+    $("st-led").hidden = !stLedTags().length;
+    $("st-led").disabled = !client || sending || stBusy;
     const rows = [...$("dash-tags").querySelectorAll("td.sel input")];
     // the text goes to every ticked tag, also those Find or a filter hides now
     const hidden = stHidden(n, rows);
@@ -1239,6 +1243,35 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
     $("st-forget-msg").className = "hint" + (cls ? " " + cls : "");
     $("st-forget-msg").hidden = !text;
   };
+  // The ticked Bluetooth tags flash their LED (white, every 500 ms for 10 s), to find them on a shelf.
+  // The AP sends it on its next turn over the tags: a few seconds, longer while it sends an image.
+  $("st-led").onclick = async () => {
+    const tags = stLedTags();
+    if (!client || !tags.length || sending || stBusy) return;
+    const c = client;
+    $("st-led").disabled = true;
+    forgetMsg("");
+    let n = 0;
+    try {
+      for (const t of tags) {
+        const path = "/api/tags/" + encodeURIComponent(t.mac) + "/led";
+        try {
+          await c.call("POST", path, {});
+        } catch (e) {
+          // 503: the AP's queue is full while it sends an image; once more a little later
+          if (!e.message.startsWith("503")) throw e;
+          await new Promise((r) => setTimeout(r, 3000));
+          await c.call("POST", path, {});
+        }
+        n++;
+      }
+      forgetMsg(n === 1 ? `${tags[0].mac} will flash its LED in a few seconds.` : `${n} tags will flash their LED in a few seconds.`, "ok");
+    } catch (e) {
+      forgetMsg((n ? `Only ${n} of ${tags.length} tags asked to flash: ` : "LED not flashed: ") + e.message, "error");
+    } finally {
+      $("st-led").disabled = !client;
+    }
+  };
   // The ticked tags off the AP, e.g. a broken one: content, settings and scheduled content go.
   // A tag that still polls comes back, without them.
   $("st-forget").onclick = async () => {
@@ -1328,6 +1361,11 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
     ];
     const blocked = linuxBlocked(ota);
     if (blocked) facts.push(["Updates from here", blocked]);
+    // the Bluetooth AP (docs/ble-tags.md); one from 1.0.0 was built as the 802.15.4 app and
+    // refuses the new Bluetooth image over the air, so this page offers it none
+    if (isBleAp(ota)) facts.push(["Tags", "Bluetooth (Gicisky)"]);
+    if (isBleAp(ota) && !ota.app)
+      facts.push(["Updates from here", "none for a Bluetooth AP from 1.0.0: flash it once over USB with openesl-ap-esp32c6-ble from a newer release (Flash AP tab), then it updates here"]);
     if (ota && typeof ota.display === "boolean") facts.push(["Status screen", ota.display ? "yes" : "no"]);
     // An AP with a C6 radio on UART: what the radio runs, and whether the AP hears it
     const radio = ota?.radio;
@@ -1440,14 +1478,15 @@ export function initDashboard({ sameOrigin = false, firmwareBase = "", rendererB
     if ($("fw-src").selectedOptions[0]?.hidden) $("fw-src").value = [...$("fw-src").options].find((o) => !o.hidden)?.value ?? "file";
     $("fw-file").removeAttribute("accept");
     if (!can) return null;
-    // 0.11.0 does not say its machine: the user picks it (the AP refuses one for another machine)
+    // 0.11.0 does not say its machine: the user picks it (the AP refuses one for another machine).
+    // Nothing is picked until they do, so the button never sends a guess
     $("lx-arch-wrap").hidden = !!ota.arch;
     if (!ota.arch) $("lx-arch").value = store.get("lx.arch") || $("lx-arch").value;
     const arch = ota.arch || $("lx-arch").value;
     const img = linuxImageFor(ota, pageInfo, arch);
     const facts = [
       ["Machine", ota.arch || "not said: pick it below"],
-      ["On this page", !pageInfo ? "loading …" : img ? `${img.version}${img.size ? ` (${(img.size / 1048576).toFixed(1)} MB)` : ""}` + (pageInfo.release ? "" : ", a test build") : `no program for ${arch}`],
+      ["On this page", !pageInfo ? "loading …" : img ? `${img.version}${img.size ? ` (${(img.size / 1048576).toFixed(1)} MB)` : ""}` + (pageInfo.release ? "" : ", a test build") : arch ? `no program for ${arch}` : "pick the machine below"],
     ];
     if (ota.confirmed === false) facts.push(["Status", "the running version is on trial: an update waits until it has confirmed itself"]);
     else if (img && !img.newer && pageInfo?.release) facts.push(["Status", "this AP runs the newest release"]);

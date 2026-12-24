@@ -264,7 +264,7 @@ test("a lost radio: the warning at the top, the AP facts, and the tags line", ()
   // a radio over WiFi from before 0.11.0 (#390)
   const wifi = { fw: "0.11.0", radio: { connected: true, via: "wifi", lost: false, seen_s: 1, fw: 1002 } };
   assert.deepEqual(radioWarnings(wifi, { ok: true, tags: 1, radio_problems: [], old_radios: [{ radio: 0, id: "000098880E71A3AC", fw: 1002 }] }), [
-    "The radio (C6 over WiFi) has firmware 0.10.2, which cannot pass on the AP id: this AP's own labels show settings pending until it is updated, and it answers the labels of other APs too. Update it to the same firmware version as the AP.",
+    "The radio (C6 over WiFi) has firmware 0.10.2, which cannot pass on the AP id: this AP's own tags show settings pending until it is updated, and it answers the tags of other APs too. Update it to the same firmware version as the AP.",
   ]);
   const up = { ...cable, radio: { connected: true, via: "uart", lost: false, seen_s: 1, fw: 257 } };
   assert.equal(Object.fromEntries(apFacts(up))["Radio (C6)"], "answering, last heard 1 s ago");
@@ -308,24 +308,24 @@ test("GET /api/tags?since= keeps the tags a reply leaves out (#305)", () => {
   assert.deepEqual([...seenAt.keys()], ["A"]);
 });
 
-test("labels of other APs (#390): the health line, the list and what adopt does", async () => {
+test("tags of other APs (#390): the health line, the list and what adopt does", async () => {
   const { otherApsLine, otherApsLost, otherApText, adoptText } = await import("../js/dashdata.js");
   assert.equal(otherApsLine({}), "");
   assert.equal(otherApsLine({ other_aps: [] }), "");
   // a neighbour that runs: a neutral line, not a problem
   const one = { other_aps: [{ ap_id: "1A2B3C4D", tags: 3, polls: 9, seen_s_ago: 120, lost_long: false }] };
-  assert.equal(otherApsLine(one), "Labels of AP 1A2B3C4D are heard here; they belong to that AP.");
+  assert.equal(otherApsLine(one), "Tags of AP 1A2B3C4D are heard here; they belong to that AP.");
   assert.equal(otherApsLost(one), false);
   const two = { other_aps: [{ ap_id: "1A2B3C4D", tags: 1, polls: 1, seen_s_ago: 5, lost_long: true }, { ap_id: "00000002", tags: 0, polls: 4, seen_s_ago: 50, lost_long: false }] };
-  assert.equal(otherApsLine(two), "Labels of another AP (1A2B3C4D) poll here and get no answer, and have been without their own AP for over an hour. To take them over, see Settings, Radio.");
+  assert.equal(otherApsLine(two), "Tags of another AP (1A2B3C4D) poll here and get no answer, and have been without their own AP for over an hour. To take them over, see Settings, Radio.");
   assert.equal(otherApsLost(two), true);
-  assert.match(otherApText(two.other_aps[0]), /^AP 1A2B3C4D: 1 label lately, last .* ago, lost for over an hour$/);
-  // the AP counts at most 16 labels, shared by all other APs
-  assert.match(otherApText(two.other_aps[1]), /^AP 00000002: some labels lately/);
-  assert.match(otherApText({ ap_id: "00000003", tags: 16, polls: 300, seen_s_ago: 1 }), /^AP 00000003: 16 or more labels lately/);
+  assert.match(otherApText(two.other_aps[0]), /^AP 1A2B3C4D: 1 tag lately, last .* ago, lost for over an hour$/);
+  // the AP counts at most 16 tags, shared by all other APs
+  assert.match(otherApText(two.other_aps[1]), /^AP 00000002: some tags lately/);
+  assert.match(otherApText({ ap_id: "00000003", tags: 16, polls: 300, seen_s_ago: 1 }), /^AP 00000003: 16 or more tags lately/);
   assert.equal(adoptText({ adopt: null }), "");
   assert.match(adoptText({ adopt: "all", adopt_until: null }), /any other AP .* for 14 days from when the AP knows the time\.$/);
-  assert.match(adoptText({ adopt: "1A2B3C4D", adopt_until: 1800000000 }), /labels of AP 1A2B3C4D .*, until /);
+  assert.match(adoptText({ adopt: "1A2B3C4D", adopt_until: 1800000000 }), /tags of AP 1A2B3C4D .*, until /);
 });
 
 test("status bar (#417)", () => {

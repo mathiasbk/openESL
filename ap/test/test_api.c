@@ -20,7 +20,7 @@ static void persist_url(void *ctx, const char *url)
 }
 
 static esl_notify_t notify = {"", NULL, persist_url};
-static esl_api_t api = {&st, "s3cret", "0.1.0", &layouts, NULL, NULL, NULL, &notify, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, NULL, NULL, 0, NULL, NULL, NULL, NULL};
+static esl_api_t api = {&st, "s3cret", "0.1.0", &layouts, NULL, NULL, NULL, &notify, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
 static char resp[ESL_API_RESP_SIZE(CAP)];
 static uint64_t forgot;
 static int forget_radio(void *ctx, uint64_t id)
@@ -289,6 +289,47 @@ static void test_auth_lockout(void)
     CHECK_INT(esl_api_auth_check(&api, "Bearer wrong", t, &wait_s), 401);
 }
 
+static bool stock_off_now;
+static bool stock_off(void)
+{
+    return stock_off_now;
+}
+
+/* esl_api_int.h, private to esl_core */
+void esl_api_protocols_json(esl_sb_t *out, const char *list, const char *skip, bool *skipped);
+
+/* ap.protocols: the build's ESL_PROTOCOLS (ap/manifest.py) as a JSON array */
+static void test_protocols_json(void)
+{
+    char buf[128];
+    esl_sb_t sb;
+    const char *cases[][2] = {{"openesl", "[\"openesl\"]"},
+                              {"openesl,solum-stock,gicisky", "[\"openesl\",\"solum-stock\",\"gicisky\"]"},
+                              {"", "[]"},   /* a sniffer */
+                              {",gicisky,", "[\"gicisky\"]"}};
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        esl_sb_init(&sb, buf, sizeof(buf));
+        esl_api_protocols_json(&sb, cases[i][0], NULL, NULL);
+        buf[sb.len < sizeof(buf) ? sb.len : sizeof(buf) - 1] = 0;
+        CHECK_STR(buf, cases[i][1]);
+    }
+    /* a protocol the radio cannot serve now (#493) is left out, and said so */
+    const char *skip[][3] = {{"openesl,solum-stock,gicisky", "[\"openesl\",\"gicisky\"]", "1"},
+                             {"openesl,solum-stock", "[\"openesl\"]", "1"},
+                             {"solum-stock", "[]", "1"},
+                             {"openesl,gicisky", "[\"openesl\",\"gicisky\"]", "0"},
+                             {"openesl,solum-stockx", "[\"openesl\",\"solum-stockx\"]", "0"},
+                             {"openesl,solum", "[\"openesl\",\"solum\"]", "0"}};
+    for (size_t i = 0; i < sizeof(skip) / sizeof(skip[0]); i++) {
+        bool skipped = true;
+        esl_sb_init(&sb, buf, sizeof(buf));
+        esl_api_protocols_json(&sb, skip[i][0], "solum-stock", &skipped);
+        buf[sb.len < sizeof(buf) ? sb.len : sizeof(buf) - 1] = 0;
+        CHECK_STR(buf, skip[i][1]);
+        CHECK(skipped == (skip[i][2][0] == '1'));
+    }
+}
+
 static void test_batch_and_list(void)
 {
     char body[8192];
@@ -358,7 +399,24 @@ static void test_batch_and_list(void)
     esl_store_delete(&st, 0x105);
     poll_as_tag(0xABCDEF, 0, 1000);
     CHECK_INT(req("GET", "/api/tags", AUTH, NULL, 86400000), 200);
-    CHECK(HAS(resp, "{\"ap\":{\"fw\":\"0.1.0\",\"board\":\"host\",\"board_name\":\"host\",\"uptime_s\":86400,\"channel\":25,\"max_tags\":8,\"table_full\":false,\"poll_s\":0},\"tags\":["));
+    CHECK(HAS(resp, "{\"ap\":{\"fw\":\"0.1.0\",\"board\":\"host\",\"board_name\":\"host\",\"protocols\":[\"openesl\"],\"uptime_s\":86400,\"channel\":25,\"max_tags\":8,\"table_full\":false,\"poll_s\":0},\"tags\":["));
+    /* a radio that cannot hear SoluM stock tags now (#493): solum-stock moves to protocols_off */
+    api.protocols = "openesl,solum-stock";
+    api.solum_stock_off = stock_off;
+    stock_off_now = true;
+    CHECK_INT(req("GET", "/api/tags", AUTH, NULL, 86400000), 200);
+    CHECK(HAS(resp, "\"protocols\":[\"openesl\"],\"protocols_off\":[\"solum-stock\"],\"uptime_s\""));
+    stock_off_now = false;
+    CHECK_INT(req("GET", "/api/tags", AUTH, NULL, 86400000), 200);
+    CHECK(HAS(resp, "\"protocols\":[\"openesl\",\"solum-stock\"],\"uptime_s\""));
+    CHECK(!HAS(resp, "protocols_off"));
+    api.protocols = "openesl"; /* off, but not built in: nothing to say */
+    stock_off_now = true;
+    CHECK_INT(req("GET", "/api/tags", AUTH, NULL, 86400000), 200);
+    CHECK(HAS(resp, "\"protocols\":[\"openesl\"],\"uptime_s\""));
+    CHECK(!HAS(resp, "protocols_off"));
+    api.protocols = NULL;
+    api.solum_stock_off = NULL;
     /* the network radio: its address and when it was last heard; no "radio" without a link */
     esl_radio_link_t link = {.up = true, .ip = 0xC0A803F9, .seen_ms = 86395000, .ver = 3};
     api.link = &link;
@@ -1654,6 +1712,73 @@ static void test_since(void)
     esl_store_init(&st, CAP, NULL, 0);
 }
 
+/* POST /api/tags/{mac}/led (#495) */
+static struct {
+    unsigned calls;
+    uint64_t mac;
+    uint8_t model;
+    esl_push_led_t led;
+    int answer;
+} led_req;
+
+static int led_hook(uint64_t mac, uint8_t model, const esl_push_led_t *led)
+{
+    led_req.calls++;
+    led_req.mac = mac;
+    led_req.model = model;
+    led_req.led = *led;
+    return led_req.answer;
+}
+
+static void test_led(void)
+{
+    memset(&led_req, 0, sizeof led_req);
+    esl_store_delete(&st, 0x1ED);
+    /* unknown tag */
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{}", 1000), 404);
+    poll_as_tag(0x1ED, 0, 1000);
+    /* no Bluetooth on this AP */
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{}", 1000), 422);
+    CHECK(HAS(resp, "no Bluetooth"));
+    api.led = led_hook;
+    CHECK_INT(req("GET", "/api/tags/00000000000001ED/led", AUTH, NULL, 1000), 405);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, NULL, 1000), 400); /* a body is needed */
+    /* {}: white, 500 ms, 10 s */
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{}", 1000), 202);
+    CHECK_STR(resp, "{\"mac\":\"00000000000001ED\",\"led\":\"queued\",\"color\":\"white\",\"interval_ms\":500,\"duration_s\":10}");
+    CHECK_INT(led_req.calls, 1);
+    CHECK_INT((long long)led_req.mac, 0x1ED);
+    CHECK_INT(led_req.led.colour, ESL_PUSH_LED_WHITE);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led/", AUTH,
+                  "{\"color\":\"cyan\",\"interval_ms\":250,\"duration_s\":60}", 1000), 202);
+    CHECK_INT(led_req.led.colour, ESL_PUSH_LED_GREEN | ESL_PUSH_LED_BLUE);
+    CHECK_INT(led_req.led.interval_ms, 250);
+    CHECK_INT(led_req.led.duration_s, 60);
+    CHECK(HAS(resp, "\"color\":\"cyan\""));
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{\"color\":\"orange\"}", 1000), 422);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{\"color\":1}", 1000), 422);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{\"interval_ms\":50}", 1000), 422);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{\"interval_ms\":10001}", 1000), 422);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{\"duration_s\":0}", 1000), 422);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{\"duration_s\":601}", 1000), 422);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{\"colour\":\"red\"}", 1000), 422);
+    CHECK(HAS(resp, "unknown key"));
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "[1]", 1000), 400);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{", 1000), 400);
+    CHECK_INT(led_req.calls, 2);
+    /* the glue says no */
+    led_req.answer = ESL_API_LED_NO_LED;
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{}", 1000), 422);
+    CHECK(HAS(resp, "no LED"));
+    led_req.answer = ESL_API_LED_BUSY;
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", AUTH, "{}", 1000), 503);
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/led", NULL, "{}", 1000), 401);
+    /* not taken as a tag MAC with a suffix */
+    CHECK_INT(req("POST", "/api/tags/00000000000001ED/leds", AUTH, "{}", 1000), 400);
+    api.led = NULL;
+    esl_store_delete(&st, 0x1ED);
+}
+
 void test_api(void)
 {
     esl_store_free(&st);
@@ -1661,9 +1786,11 @@ void test_api(void)
     esl_layouts_init(&layouts, NULL);
     esl_sb_init(&out, resp, sizeof(resp));
     test_auth_and_routing();
+    test_led();
     test_auth_lockout();
     test_put_one();
     test_put_errors();
+    test_protocols_json();
     test_batch_and_list();
     test_layouts();
     test_config_api();

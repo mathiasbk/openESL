@@ -755,6 +755,73 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/tags/{mac}/led:
+    parameters:
+      - $ref: "#/components/parameters/mac"
+    post:
+      tags: [Tags]
+      operationId: flashTagLed
+      summary: Flash a Bluetooth tag's LED, to find it
+      description: |
+        A Bluetooth tag with its maker's firmware (Gicisky 2.9" BWRY) has an RGB status LED.
+        This asks the AP to flash it: once every `interval_ms` for `duration_s` seconds, in
+        `color` (each of red, green and blue is on or off, so there are 6 colours and white).
+        `{}` flashes white every 500 ms for 10 s, as the maker's app does.
+
+        The AP answers 202 at once and sends the request on its next turn over the Bluetooth
+        tags (a few seconds; longer while it is sending another tag an image). A tag it
+        cannot reach gets three tries; a request that has not reached the tag within two
+        minutes is dropped. A new request for the same tag replaces one that waits. A tag the
+        AP knows but does not send to over Bluetooth (not added by its scan) gets 202 too, and
+        the request is dropped with a line in the AP's log.
+
+        Only an AP with Bluetooth (the Bluetooth AP build, an S3 with BLE, or the Linux AP
+        with `--ble`) can do this; any other answers 422, as it does for a tag that is not
+        a Bluetooth tag. An AP older than 1.0.1 answers 400 ("mac must be 16 hex digits").
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LedRequest" }
+            examples:
+              find:
+                summary: White, every 500 ms for 10 s (the maker's app)
+                value: {}
+              blue:
+                summary: Blue, every 250 ms for a minute
+                value: { color: blue, interval_ms: 250, duration_s: 60 }
+      responses:
+        "202":
+          description: Queued; the AP sends it to the tag in a few seconds
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LedResult" }
+              example: { mac: "0000FFFF92852188", led: queued, color: white, interval_ms: 500, duration_s: 10 }
+        "400":
+          description: A bad MAC, no body, broken JSON, or a body that is not an object
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/Locked" }
+        "404": { $ref: "#/components/responses/UnknownTag" }
+        "413":
+          description: The body is too large
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: |
+            An unknown key or a value out of range, a tag that is not a Bluetooth tag, or an
+            AP without Bluetooth
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: Too many requests wait already, or Bluetooth has not started yet; try again
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/tags/{mac}/config:
     parameters:
       - $ref: "#/components/parameters/mac"
@@ -2031,6 +2098,36 @@ components:
             `{"event":"job", ...}` and then what `GET /api/jobs/{n}` answers. `422` when the AP
             has no webhook set. 0.11.0 and later.
 
+    LedRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        color:
+          type: string
+          enum: [red, green, blue, yellow, cyan, magenta, white]
+          default: white
+        interval_ms:
+          type: integer
+          minimum: 100
+          maximum: 10000
+          default: 500
+          description: One flash every this many milliseconds
+        duration_s:
+          type: integer
+          minimum: 1
+          maximum: 600
+          default: 10
+          description: For this many seconds
+    LedResult:
+      type: object
+      additionalProperties: false
+      required: [mac, led, color, interval_ms, duration_s]
+      properties:
+        mac: { type: string, pattern: "^[0-9A-F]{16}$" }
+        led: { type: string, enum: [queued] }
+        color: { type: string, enum: [red, green, blue, yellow, cyan, magenta, white] }
+        interval_ms: { type: integer }
+        duration_s: { type: integer }
     SetResult:
       type: object
       additionalProperties: false
@@ -2231,6 +2328,16 @@ components:
         fw: { type: string, description: AP firmware version, example: "0.1.0" }
         board: { type: string, description: "The AP board the firmware was built for (`ap/boards/<board>/`), as `board` in `GET /api/layouts`; not sent by firmware 0.6.0 and older", example: s3-n16r8-c6 }
         board_name: { type: string, description: "The board's short name for people (`name` in its board.json); not sent by firmware 0.6.0 and older", example: ESP32-S3 + C6 on cable }
+        protocols:
+          type: array
+          items: { type: string }
+          description: "The tag protocols this AP's firmware speaks (`protocols` in its board.json, `ap/protocols.json`): `openesl` (tags with openESL's firmware, over 802.15.4), `solum-stock` (SoluM tags on their original firmware), `gicisky` (Gicisky Bluetooth tags). Empty on a sniffer. Later firmware can add ids, so a client skips one it does not know. Not sent by firmware 1.0.0 and older"
+          example: [openesl]
+        protocols_off:
+          type: array
+          items: { type: string }
+          description: "Protocols the firmware has but the radio cannot serve now, so they are left out of `protocols`. Today only `solum-stock`: the radio's firmware has no second PAN (a C6 radio from before 1.0.1; update the radio to serve those tags). Not sent when nothing is off, nor by firmware 1.0.0 and older"
+          example: [solum-stock]
         uptime_s: { type: integer, minimum: 0, description: Seconds since the AP started }
         radio:
           type: object
@@ -2414,7 +2521,7 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Tag" }
       example:
-        ap: { fw: "0.1.0", board: c6-supermini, board_name: ESP32-C6, uptime_s: 86400, channel: 25, max_tags: 64, table_full: false, poll_s: 0, reset: poweron }
+        ap: { fw: "0.1.0", board: c6-supermini, board_name: ESP32-C6, protocols: [openesl], uptime_s: 86400, channel: 25, max_tags: 64, table_full: false, poll_s: 0, reset: poweron }
         tags:
           - mac: "00000123456789A8"
             seen_s_ago: 12
@@ -2841,11 +2948,12 @@ components:
         display: { type: boolean, description: "The firmware has the status screen (openesl-ap-lcd); older firmware does not say" }
         chip: { type: string, description: "The chip the firmware is built for (esp32c6, esp32c5); an image for another chip is refused. Older firmware does not say" }
         uploading: { type: boolean, description: An upload in parts is in progress }
+        app: { type: string, description: "ESP32 APs: the app the firmware is, `esl_ap` or `esl_ap_ble` (the Bluetooth AP, docs/ble-tags.md). The AP takes only an image of its own app over the air, so the dashboard offers the one with this name. 1.0.0 and older do not say" }
         self_update: { type: boolean, description: "Linux AP only: this AP can update itself (`POST /api/ota`); `slot` is `binary` and `other_slot` is `prev` while the old program is kept" }
         self_update_blocked: { type: [string, "null"], description: "Linux AP only: why not: `unguarded` (not started by openesl-ap-run), `container`, or `unknown`" }
         arch: { type: [string, "null"], description: "Linux AP only: the machine the program is built for, as the release names its file (`openesl-ap-linux-<arch>-<version>`): `x86_64`, `aarch64` or `armv7`. The 0.11.0 release does not say it" }
         radio: { $ref: "#/components/schemas/RadioInfo" }
-      example: { slot: ota_0, version: 0.2.0, slot_size: 1572864, other_slot: ota_1, other_version: 0.1.0, confirmed: true, display: false, chip: esp32c6, uploading: false }
+      example: { slot: ota_0, version: 0.2.0, slot_size: 1572864, other_slot: ota_1, other_version: 0.1.0, confirmed: true, display: false, chip: esp32c6, app: esl_ap, uploading: false }
 
     RadioInfo:
       type: object
@@ -2859,7 +2967,8 @@ components:
         link: { type: [integer, "null"], description: "The link version the radio speaks (2: firmware over the cable); `null` before the AP heard it" }
         ota: { type: boolean, description: "The radio takes new firmware through `POST /api/ota`; false: only over USB" }
         display: { type: [boolean, "null"], description: "The radio has the 0.96\" screen (the -lcd image); `null` when it does not say" }
-      example: { up: true, version: 0.8.2, fw: "1.1", link: 2, ota: true, display: false }
+        pan2: { type: [boolean, "null"], description: "The radio's firmware has a second PAN, which SoluM tags on their original firmware need (radio firmware 1.0.1 and newer); `null` before the AP heard it. Not sent by firmware 1.0.0 and older" }
+      example: { up: true, version: 0.8.2, fw: "1.1", link: 2, ota: true, display: false, pan2: false }
 
     OtaReply:
       type: object

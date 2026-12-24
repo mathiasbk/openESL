@@ -100,6 +100,13 @@ The other places each get a channel of their own when their radio first connects
   radio. Keep the port to the network the radios are on (a firewall, or the address in
   `--netradio`).
 
+## Other tags
+
+- **SoluM tags on their original firmware** (experimental): `--solum-stock-pan 1234 --channel 20`. The radio listens on SoluM's PAN as a second PAN next to openESL's, so both kinds of labels are served together; a C6 on USB needs radio firmware from 1.0.1. The gateway address the labels attach to is made at the first start and kept in `solum-stock-gw` (or give `--solum-stock-gw`). The SPI modem has no second PAN: there `--pan` must be the same as `--solum-stock-pan`, and the AP serves only those labels. Sharing the radio means sharing its channel, and these labels look on channel 20 (the program logs it when the radio is on another). To keep the OpenESL labels where they are, give these labels a radio of their own instead: `--solum-stock-pan 1234 --solum-stock-radio uart:/dev/ttyACM0`, a C6 on USB with radio firmware from 1.0.1, on channel 20 (`--solum-stock-channel`) and their PAN, served in a thread of its own next to `--radio` (for example the SoluM gateway's SPI modem, or `none` with network radios). It has to be another kind than `--radio`, since the program runs one radio of each kind. See the wiki page Tags without flashing.
+- **Bluetooth tags with their maker's firmware** (experimental, the Gicisky 2.9" BWRY, [ble-tags.md](ble-tags.md)): `--ble hci0` on a computer with Bluetooth (a Raspberry Pi's own, or a USB dongle). The program talks to the kernel's Bluetooth stack through its sockets (no libraries; bluetoothd is not needed, but may run: without it the kernel leaves a new adapter powered off, and the program turns it on itself, unless rfkill blocks it): a raw HCI socket for the scan (30 ms of every 100 ms) and an L2CAP socket on the ATT channel for each transfer (`ap/linux/ble.c`). The raw socket needs `CAP_NET_RAW` and `CAP_NET_ADMIN`: as a service, add them to the unit's `AmbientCapabilities` and `CapabilityBoundingSet` with `systemctl edit openesl-ap`; by hand, root or `setcap cap_net_raw,cap_net_admin+eip openesl-ap`; in Docker, `--net host --cap-add NET_RAW --cap-add NET_ADMIN` without `--user` (the image has no file capabilities). Every Gicisky tag the scan hears is added to the tag list (`--ble-auto-add 0` turns that off; `--ble-tag AA:BB:CC:DD:EE:FF` adds one at the start), and which image each tag shows is kept in `ble-push`, so a restart does not send it again. If the adapter is unplugged, reset or turned off while it runs, the program opens it again and restarts the scan at the next round. Not tried with a tag on Linux yet. The SoluM gateway has no Bluetooth.
+
+`GET /api/tags` lists what the program serves under `ap.protocols` (`openesl`, `solum-stock`, `gicisky`). With `--solum-stock-pan` and a C6 whose radio firmware is from before 1.0.1 (no second PAN), `solum-stock` is under `ap.protocols_off` instead, until the C6 is updated.
+
 ## Building
 
 ```
@@ -198,6 +205,8 @@ Each file holds what the C6 keeps in one NVS entry, in the same format (`esl_per
 | `tagfw/<model>.bin`, `tagfw/<model>.to` | tag firmware and which tags it is for |
 | `next_poll`, `channel` | the AP-wide settings changed through the API |
 | `radios` | the network radios' places and channels (`--netradio`) |
+| `solum-stock-gw` | the gateway address SoluM tags on their original firmware attach to (`--solum-stock-pan`) |
+| `ble-push` | the Bluetooth tags and the image each was last given (`--ble`): one `MAC model image` line each |
 
 ## The clock
 

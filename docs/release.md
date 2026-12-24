@@ -30,6 +30,8 @@ The release template has this list; tick it off in the release pull request. Cha
 AP (if the AP firmware changed):
 - [ ] OTA to a real AP (esl-client ota ... --wait); GET /api/ota says confirmed
 - [ ] The dashboard loads, tags check in, sending text to a tag works
+- [ ] An S3 with Bluetooth (gicisky in its protocols): with BLE scanning and one Gicisky tag being sent to, GET /api/tags stays fast, an 802.15.4 tag still gets an image, a C6 over WiFi keeps its sync times, and the internal heap after BLE start is logged
+- [ ] Linux AP with `--ble hci0` (Fedora test PC, C6 on USB): a Gicisky 2.9" BWRY is added and drawn from the dashboard, a restart does not send it again; the same with bluetoothd stopped (the program turns the adapter on); `systemctl restart bluetooth` while it runs and the tag is still heard after the next round; a USB dongle with extended scan (Bluetooth 5) still reports tags; 802.15.4 tags keep working during a BLE transfer
 Tags (for each model whose firmware changed: 2.9" and 1.54"):
 - [ ] OTA to one tag of the model (see Rollout); its start screen shows the new version
 - [ ] The tag shows its screen as the dashboard does and checks in for at least 10 polls
@@ -125,6 +127,20 @@ The C6 over WiFi answers the tags from its own cache, so it gives the 5 s for do
 A fix for tags that stay "new content waiting" (#238). The AP drew a tag's screen while the tag waited for its reply, which can take longer than the tag listens (20 ms). With many tags waiting at once (a new AP, many new tags, a new layout file) the reply came too late every time, and those tags never got their screen. The AP now tells such a tag to come back in 2 s and draws the screen in the meantime. Tried on a C6 with a screen: 17 tags that had waited for hours had their screens within one poll interval. The fix is in the AP's own radio (a C6 AP, or an S3 with a C6 on a cable) and needs nothing on the C6; an S3 with a C6 over WiFi answers the tags from the C6's cache and works as in 0.8.0. `GET /api/tags` shows how the AP's own radio answers under `ap.replies` (`slow` counts replies later than 5 ms).
 
 `esl-client --url` takes an address without `http://` (#235), and the user guide has its own page for moving to a new AP.
+
+### Upgrading from 1.0.0 to 1.0.1
+
+Order: the AP over the air as usual, then nothing else: the tag firmware stays 1.0.0 (its code has not changed), and a C6 radio needs its update only for SoluM tags on their original firmware (below). An 802.15.4 AP keeps everything. The Bluetooth AP is now a release file, `openesl-ap-esp32c6-ble-<version>.bin` (and `-ota.bin`), and a card in the Flash AP tab. It is its own app (`esl_ap_ble`): it takes only Bluetooth AP updates over the air, and an 802.15.4 AP refuses its image. A Bluetooth AP you built from 1.0.0 is the 802.15.4 app (`esl_ap`), so it refuses the new image over the air and its dashboard offers it nothing: flash it once over USB from the Flash AP tab ("C6 for Bluetooth tags"). It has the same partition table, so it keeps its WiFi, tags and settings; after that its dashboard updates it.
+
+An ESP32-S3 AP (with a C6 on a cable or over WiFi) now has Bluetooth too: after the update over the air it also serves Gicisky Bluetooth tags next to its 802.15.4 tags, with nothing to set. Its image is about 195 KB larger, with the same partition table, so no USB flash is needed and it keeps its WiFi, tags and settings. It listens for Bluetooth tags 30 % of the time and adds every Gicisky tag it hears to its tag list (each takes a slot, but gets nothing until you give it content).
+
+Never send the 802.15.4 image (`openesl-ap-esp32c6-<version>-ota.bin`) to a Bluetooth AP from 1.0.0 with esl-client or by hand: that version takes it and stops serving its Bluetooth tags until it is flashed again. Going back to 1.0.0 is a USB flash too, for the same reason.
+
+SoluM tags on their original firmware (experimental, not in the release images) are now served next to the tags flashed with OpenESL: the radio listens on SoluM's PAN as a second PAN. Build `python build.py --variant solum-stock <board>` for a C6, C5 or S3 + C6, or start the Linux AP with `--solum-stock-pan 1234`, and put the AP on channel 20. An AP built for these tags with 1.0.0 (`ESL_PAN_ID` 0x1234) keeps working as it is. An S3 + C6 (or a Linux AP with a C6 on USB) needs the C6's radio firmware from 1.0.1 for this; until the C6 has it, `GET /api/tags` lists `solum-stock` under `ap.protocols_off` instead of `ap.protocols` (#493), and on an S3 + C6 `GET /api/ota` shows `"pan2": false` for the radio. Otherwise the C6 needs no update, but taking it when the Firmware page offers it is safe: it listens on the second PAN only when the AP asks. On a Linux AP these tags can also get a C6 on USB of their own (`--solum-stock-radio uart:/dev/ttyACM0`, on channel 20), so the AP and its flashed tags keep their channel (#487).
+
+The Linux AP can serve Gicisky Bluetooth tags too (experimental): start it with `--ble hci0` on a computer with Bluetooth; it needs `CAP_NET_RAW` and `CAP_NET_ADMIN` (docs/linux-ap.md, "Other tags"). Without `--ble` nothing changes.
+
+A Bluetooth tag's LED can be flashed, to find the tag on a shelf (#495): `POST /api/tags/{mac}/led`, or **Flash LED** for the ticked tags in the dashboard. Only an AP with Bluetooth does it (the Bluetooth AP, an S3, a Linux AP with `--ble`); any other AP answers 422, and an AP on 1.0.0 answers 400. Nothing has to be set.
 
 ### Upgrading from 0.11.0 to 1.0.0
 
@@ -260,6 +276,10 @@ Not tried on hardware yet: the automatic rollback of the tag after 9 failed star
 ## 6. Summaries
 
 Every release has a section "Summary of X.Y.Z" here: a few sentences on what the release brings, for the top of the release notes. `tools/release_notes.py` stops with an error without it, like the upgrade instructions. The notes then list the changes, and the short upgrade instructions come last.
+
+### Summary of 1.0.1
+
+The Bluetooth AP for the Gicisky/PICKSMART 2.9" black, white, red and yellow tag is now in the release and on the web page: flash an ESP32-C6 from the Flash AP tab ("C6 for Bluetooth tags") instead of building it yourself, and update it from its dashboard. It is its own app, so an 802.15.4 AP and a Bluetooth AP never take each other's update. An ESP32-S3 AP now serves Gicisky Bluetooth tags next to its 802.15.4 tags, after the usual update over the air. A Gicisky tag's LED can be flashed from the dashboard, the API or a Home Assistant automation, to find it on a shelf or to show that a print is done or failed. Experimental, in builds you make yourself: SoluM tags on their original firmware next to the tags flashed with openESL on the same AP, and Gicisky tags on the Linux AP (`--ble`). A change of the AP's time zone now moves daily and weekly scheduled content to the same local time in the new zone at once, instead of after its next run (#464). A Bluetooth AP you built from 1.0.0 needs one USB flash; nothing else changes.
 
 ### Summary of 1.0.0
 

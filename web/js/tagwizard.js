@@ -153,7 +153,7 @@ export function initTagWizard(info, store, { onBackup = () => {}, exportBackups 
     }
     const ask = st.askMac && !st.busy ? `
       <div class="tw-mac">
-        <p class="warn">This tag has no MAC left: not in its info page and not at 0xFC06, where the stock firmware kept it (an earlier build wrote over it). Type the 12 digits under the barcode on its label, or its whole MAC (16 digits). It is written to the info page, so this is needed only once.</p>
+        <p class="warn">This tag has no MAC left: not in its info page and not at 0xFC06, where the stock firmware kept it (an earlier build wrote over it). Type the 12 digits under its barcode, or its whole MAC (16 digits). It is written to the info page, so this is needed only once.</p>
         <p class="buttons tight"><input id="tw-mac" class="mono" placeholder="020793500102 or 000002079350341C" autocomplete="off" spellcheck="false">
         <button type="button" class="primary" id="tw-mac-go">Flash with this MAC</button><span class="hint error" id="tw-mac-msg" role="status"></span></p>
       </div>` : "";

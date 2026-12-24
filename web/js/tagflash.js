@@ -84,7 +84,7 @@ export function barcodeFromBackup(flash, mac) {
 export function macFromEntry(text, model) {
   const clean = String(text || "").replace(/[\s:-]/g, "").toUpperCase();
   if (!/^([0-9A-F]{12}|[0-9A-F]{16})$/.test(clean))
-    throw new Error(`"${text}" is neither the 12-digit barcode from the label nor a 16-digit MAC`);
+    throw new Error(`"${text}" is neither the 12-digit barcode number nor a 16-digit MAC`);
   const raw = Uint8Array.from(clean.match(/../g), (x) => parseInt(x, 16));
   if (raw.length === 6) {
     const mac = macFromStock(raw, model);
@@ -177,7 +177,7 @@ export async function flashTag(fl, model, firmware, backups, { log = () => {}, p
         ({ mac, barcode: res.barcode } = typed);
         res.macSource = "typed in";
       } else {
-        throw new JobError("mac", `no MAC in the info page and none at 0x${zp.hex(STOCK_MAC_ADDR, 4)}. Not stock firmware and no MAC written? Type in the barcode from the label or the MAC`);
+        throw new JobError("mac", `no MAC in the info page and none at 0x${zp.hex(STOCK_MAC_ADDR, 4)}. Not stock firmware and no MAC written? Type in the barcode number or the MAC`);
       }
       needMacWrite = true;
     }

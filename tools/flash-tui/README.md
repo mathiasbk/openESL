@@ -7,6 +7,13 @@ For each tag it reads the MAC, saves a backup of the stock flash (first time onl
 OpenESL firmware and verifies it by reading it back. Every tag goes into a table on screen and a
 line in `backup/flash_log.csv` (the `backup/` folder at the repo root, which git ignores; `--backup-dir` changes it).
 
+The web page's [Flash tag](https://mathiasbk.github.io/openESL/) does the same job, one tag at a time
+in the browser, and is what most people use. flash-tui is for a batch at a desk: auto-detect
+flashes each tag as it goes into the jig, and the backups and log are plain files. It is kept, and
+the web page is a port of it (`web/js/zbs.js`, `web/js/tagflash.js`): both run the same test
+vectors ([shared/test-vectors/](../../shared/test-vectors/README.md)), so a change to the job is
+made in both.
+
 Needs Python 3 with `textual`, `pyserial` and `rich` (`pip install --user -r tools/dev/requirements.txt`). Works in a normal terminal.
 
 ```sh
@@ -59,14 +66,14 @@ The debug Wemos ([tools/wemos-debug](../wemos-debug/)) is also a CH340, so the p
    refused. If those bytes are blank (0xFF), the tag still runs the stock firmware: the MAC is
    built from flash 0xFC06–0xFC0B the same way as ZBS_Flasher's `mac` command
    (`00 00` + the 6 bytes, byte 6 = model code, byte 7 = 0x10 with a XOR checksum in the low nibble).
-   **Barcode.** The same 6 bytes as 12 hex digits are the Code 128 barcode printed on the label
+   **Barcode.** The same 6 bytes as 12 hex digits are the Code 128 barcode printed on the tag
    (tag 0000020663463415 has `020663461013`). The MAC keeps only the first 4 of them, so the
    barcode comes from the stock flash, or later from the tag's backup. It is shown in the table,
-   the log and the CSV. That the last 4 digits are stock bytes 4–5 is inferred from one label and
+   the log and the CSV. That the last 4 digits are stock bytes 4–5 is inferred from one tag and
    not yet checked against its backup.
    **No MAC at all.** If 0xFC06 is blank too (an earlier build was written with a plain erase,
    e.g. `zbs_flasher.py write`), the tag is refused with "no MAC in the info page and none at
-   0xFC06". Start the tool with `--mac <barcode>` (the 12 digits under the label's barcode) or
+   0xFC06". Start the tool with `--mac <barcode>` (the 12 digits under the tag's barcode) or
    `--mac <MAC>` (16 digits, checked against the model code and checksum): the next tag without a
    MAC gets it, and it is written to the info page as in step 5, so it is needed once per tag.
    Such a tag's flash may also be empty (all 0xFF, from an earlier erase). There is then nothing
@@ -111,7 +118,9 @@ python -m unittest discover -s tests -v
 ```
 
 No test opens a real serial port (`tests/helpers.py` makes that fail) or touches real hardware.
-The TUI tests drive the app headless with Textual's pilot.
+The TUI tests drive the app headless with Textual's pilot. `tests/test_vectors.py` runs the cases
+in `shared/test-vectors/zbs-flasher.json`, which the web page's tests run too. CI runs all of them
+(`python tools/check.py flash-tui` locally).
 
 ## The ZBS_Flasher protocol
 

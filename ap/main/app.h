@@ -142,6 +142,9 @@ bool remote_listening(void);
  * from NVS on the first call; radio_start() uses it. radio_set_tx_power() (radio.c,
  * radio_net.c) hands a new one to the radio, from any task. */
 esl_tx_power_t *radio_tx_power(void);
+/* true while SoluM stock-firmware tags are not served (esl_api_t.solum_stock_off); only in a
+   build with CONFIG_ESL_SOLUM_STOCK_TAGS */
+bool radio_solum_stock_off(void);
 void radio_set_tx_power(int8_t dbm);
 #if CONFIG_ESL_RADIO_DRIVER_NET
 /* radio_net.c: the link to the network radio in place 0 (on the AP's channel), for GET

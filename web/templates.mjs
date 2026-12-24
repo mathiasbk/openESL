@@ -12,7 +12,7 @@
 //
 // Each variant is compiled and drawn with its sample text by the renderer (dist/wasm/, the AP's
 // own compiler) with the default AP board's limits, the smallest. Any error stops the build with
-// the file and the model it is in. The format and the rules: wiki/labels/Label-templates.md.
+// the file and the model it is in. The format and the rules: wiki/tags/Tag-templates.md.
 // web/test/templates.test.mjs runs the same check, also on broken catalogs.
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";

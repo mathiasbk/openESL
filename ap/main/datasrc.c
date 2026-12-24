@@ -4,6 +4,7 @@
 #include <time.h>
 #include "app.h"
 #include "esp_app_desc.h"
+#include "esp_attr.h"
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
@@ -275,8 +276,9 @@ static int cache_slot(const char *url, uint32_t now)
 
 static void run(int i, const esl_source_cfg_t *cfg, const char *lm, bool want_fetch, uint32_t now)
 {
-    static esl_values_t values;
-    static esl_source_state_t result;
+    /* 5 KB: in PSRAM where the board allows it (CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY) */
+    static EXT_RAM_BSS_ATTR esl_values_t values;
+    static EXT_RAM_BSS_ATTR esl_source_state_t result;
     static heads_t heads;
     char url[URL_MAX], err[ESL_SOURCE_ERR_MAX] = "";
     uint32_t expires = 0, data_at = 0;

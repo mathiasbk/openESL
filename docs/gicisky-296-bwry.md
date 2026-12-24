@@ -85,6 +85,40 @@ disconnect
   command. The panel flashes black and white during the refresh; that is normal e-paper
   behaviour, not an error.
 
+## The status LED
+
+The tag has an RGB LED. It flashes with one command on `FEF1` (with notifications on, as
+for an image), and the tag echoes the same 10 bytes:
+
+```
+FEF1: 22 <R> <G> <B> <interval_ms: u16 LE> <duration_s: u32 LE>
+FEF1 -> the same 10 bytes
+```
+
+- `22 ff ff ff f4 01 0a 00 00 00` flashes white every 500 ms for 10 s (what the maker's
+  app sends).
+- Each colour byte is on (`ff`) or off (`00`): `ff 80 00` looked the same as `ff ff 00`,
+  so there are 6 colours and white, no brightness levels (reported in #495).
+- The screen keeps its picture after an LED command: the tag does not redraw (checked on
+  two 2.9" BWRY tags with the AP's `POST /api/tags/{mac}/led`).
+- White (`ff ff ff`) looks light blue on these tags; red and the other colours come out as
+  asked.
+
+The AP sends it for `POST /api/tags/{mac}/led` (`esl_gicisky_led`, `esl_push_led`), with
+its own connection, before the next image round.
+
+Two other opcodes on `FEF1` change the tag itself, and the AP never sends them:
+
+- `19` + 6 bytes sets a new BLE address (lowest byte first), acknowledged with `19 00` and
+  applied at the next reboot. A bare `19` also answers `19 00` and stages a junk address.
+- `20` reboots the tag. A bare `19` followed by `20` gives the tag a new MAC (it comes back
+  with `19` + its old address, lowest byte first, then `20`).
+
+`esl_gicisky_cmd_allowed` lets only `01`, `02`, `03` and `22` (each with its own length)
+through to `FEF1`, so a bug elsewhere cannot send them. `30 <mode> <time> <r> <g> <b>`
+(another LED command in the maker's app) did nothing on our units. Reported in #495 from the
+maker's Android app and tested on a 2.9" BWRY with firmware 0x8101.
+
 ## The image format
 
 - Logical image: 296 × 128.
@@ -148,6 +182,14 @@ least 247, discovers `FEF1`/`FEF2` by UUID, enables notifications on `FEF1`, wri
 
 An example layout file for the model is [`tag/designs/layouts/2.9-bwry.json`](../tag/designs/layouts/2.9-bwry.json)
 (the 2.9" layouts with red bands); upload it with `PUT /api/layouts/2.9-bwry`.
+
+## Test vectors
+
+[`shared/test-vectors/gicisky-29-bwry.json`](../shared/test-vectors/gicisky-29-bwry.json) holds
+what `esl_gicisky.c` packs from a set of pictures and every write and wait of one transfer, so
+another implementation (for example in Python, without an AP) can check that it sends the same
+bytes. CI writes it again from the C code and fails when it differs; how to read it is in
+[`ap/test/vectors/README.md`](../ap/test/vectors/README.md).
 
 ## What is not known
 

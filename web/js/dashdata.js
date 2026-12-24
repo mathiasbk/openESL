@@ -162,35 +162,35 @@ export function healthLine(h) {
   return `${who} attention: ${parts.join(", ")}.`;
 }
 
-// Labels of other openESL APs that poll this one and get no answer (#390, GET /api/health
+// Tags of other openESL APs that poll this one and get no answer (#390, GET /api/health
 // other_aps): one line, "" when there are none. Adopt under Settings, Radio takes them over.
 export function otherApsLine(h) {
   const o = h?.other_aps || [];
   if (!o.length) return "";
   const lost = o.filter((a) => a.lost_long);
   if (!lost.length) {
-    // a neighbour that runs: its labels are heard here, which is fine
+    // a neighbour that runs: its tags are heard here, which is fine
     const aps = o.length === 1 ? `AP ${o[0].ap_id}` : `${o.length} other APs`;
-    return `Labels of ${aps} are heard here; they belong to ${o.length === 1 ? "that AP" : "those APs"}.`;
+    return `Tags of ${aps} are heard here; they belong to ${o.length === 1 ? "that AP" : "those APs"}.`;
   }
   const aps = lost.length === 1 ? `another AP (${lost[0].ap_id})` : `${lost.length} other APs`;
-  return `Labels of ${aps} poll here and get no answer, and have been without their own AP for over an hour. ` +
+  return `Tags of ${aps} poll here and get no answer, and have been without their own AP for over an hour. ` +
     "To take them over, see Settings, Radio.";
 }
 
-// Whether the other APs' labels are a problem: only those lost for an hour (a neighbour that runs is not)
+// Whether the other APs' tags are a problem: only those lost for an hour (a neighbour that runs is not)
 export function otherApsLost(h) {
   return (h?.other_aps || []).some((a) => a.lost_long);
 }
 
-// How many of its labels were heard: the AP counts at most 16, shared by every other AP
+// How many of its tags were heard: the AP counts at most 16, shared by every other AP
 function otherApTags(a) {
-  if (a.tags >= 16) return "16 or more labels";
-  if (!a.tags) return a.polls ? "some labels" : "no labels";
-  return a.tags === 1 ? "1 label" : `${a.tags} labels`;
+  if (a.tags >= 16) return "16 or more tags";
+  if (!a.tags) return a.polls ? "some tags" : "no tags";
+  return a.tags === 1 ? "1 tag" : `${a.tags} tags`;
 }
 
-// One other AP for the adopt list: "AP 1A2B3C4D: 3 labels lately, last 2 min ago"
+// One other AP for the adopt list: "AP 1A2B3C4D: 3 tags lately, last 2 min ago"
 export function otherApText(a) {
   const tags = otherApTags(a);
   return `AP ${a.ap_id}: ${tags} lately, last ${fmtAgo(a.seen_s_ago)} ago${a.lost_long ? ", lost for over an hour" : ""}`;
@@ -202,7 +202,7 @@ export function adoptText(c) {
   const who = c.adopt === "all" ? "any other AP" : `AP ${c.adopt}`;
   const until = c.adopt_until ? ` until ${new Date(c.adopt_until * 1000).toLocaleDateString()}`
     : " for 14 days from when the AP knows the time";
-  return `Taking over the labels of ${who} once they have been without their own AP for an hour,${until}.`;
+  return `Taking over the tags of ${who} once they have been without their own AP for an hour,${until}.`;
 }
 
 // The AP's own figures as [label, value] pairs
@@ -272,8 +272,8 @@ export function radioWarnings(ap, health) {
   }).concat((health?.old_radios || []).map((r) => {
     const which = several ? `Radio ${r.radio} (C6 over WiFi)` : "The radio (C6 over WiFi)";
     const fw = r.fw ? ` has firmware ${Math.floor(r.fw / 10000)}.${Math.floor(r.fw / 100) % 100}.${r.fw % 100}, which` : "";
-    return `${which}${fw} cannot pass on the AP id: this AP's own labels show settings pending until it is updated, ` +
-      "and it answers the labels of other APs too. " +
+    return `${which}${fw} cannot pass on the AP id: this AP's own tags show settings pending until it is updated, ` +
+      "and it answers the tags of other APs too. " +
       "Update it to the same firmware version as the AP.";
   }));
 }

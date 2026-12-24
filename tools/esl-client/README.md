@@ -44,6 +44,7 @@ Network errors are retried with backoff; an HTTP error from the AP (401, 422, ..
 - `draw MAC FILE` sends a one-off design (`PUT /api/tags/{mac}/draw`, AP 0.11.0 and later): the AP draws it once and keeps it as the tag's picture, so no layout file has to be uploaded first. FILE is a layout file from the designer (pick the layout with `--layout NAME`; its icons go along), one layout (`{"fields": [...], "elements": [...]}`) or a whole body (`{"layout", "icons", "fields"}`). `--field NAME=TEXT` sets a field (repeat it). Date fields are filled in when it is drawn and are not redrawn every day; use a layout file for that.
 - `--wait` polls the tag until it reports the new content as shown (requirement G1 in [docs/requirements.md](../../docs/requirements.md): within 2 minutes).
 - `show MAC` and `delete MAC` read or remove one tag.
+- `led MAC [--color blue] [--interval-ms 250] [--duration-s 30]` flashes a Bluetooth tag's LED, to find it (an AP with Bluetooth, 1.0.1 or newer).
 
 ## Price lists: `sync`
 
@@ -150,4 +151,4 @@ Not in it: the WiFi (its password cannot be read) and the token.
 
 ## Other
 
-- `mac 020663461013 [--model 2.9|1.54]` prints the MAC of the tag whose label shows that number under the barcode (both sizes without `--model`). It needs no AP; the rule is in [docs/tag-firmware.md](../../docs/tag-firmware.md), "Tag identity".
+- `mac 020663461013 [--model 2.9|1.54]` prints the MAC of the tag that shows that number under its barcode (both sizes without `--model`). It needs no AP; the rule is in [docs/tag-firmware.md](../../docs/tag-firmware.md), "Tag identity".

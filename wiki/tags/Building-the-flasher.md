@@ -1,6 +1,6 @@
 # Building the flasher (Wemos D1 mini)
 
-The flasher is a Wemos D1 mini running atc1441's [ZBS_Flasher](https://github.com/atc1441/ZBS_Flasher), with a small power switch and seven wires to the label's test pads. This page takes you from a bare D1 mini to a flasher the [Flash tag](https://mathiasbk.github.io/openESL/#tag) page can talk to. The [jig](Flashing-jig) is the case and pogo pins around it.
+The flasher is a Wemos D1 mini running atc1441's [ZBS_Flasher](https://github.com/atc1441/ZBS_Flasher), with a small power switch and seven wires to the tag's test pads. This page takes you from a bare D1 mini to a flasher the [Flash tag](https://mathiasbk.github.io/openESL/#tag) page can talk to. The [jig](Flashing-jig) is the case and pogo pins around it.
 
 OpenESL does not ship ZBS_Flasher. You download it from its own repository and build it yourself; this page only says which settings and wiring work with OpenESL.
 
@@ -16,14 +16,14 @@ OpenESL does not ship ZBS_Flasher. You download it from its own repository and b
 
 ## Why the power switch
 
-The label's chip (ZBS243 / SEM9110) only enters its debug mode right after a clean power-on, and only leaves it when the power goes away. Two things follow:
+The tag's chip (ZBS243 / SEM9110) only enters its debug mode right after a clean power-on, and only leaves it when the power goes away. Two things follow:
 
-- **The label's VCC must come from a switch the flasher controls**, not straight from the D1 mini's 3V3 pin and not from a GPIO pin. Here a GPIO (D2) drives an NPN transistor, which turns on a PNP transistor between 3V3 and the label.
-- **Do not use D3 (GPIO0) or D8 (GPIO15).** They are the ESP8266's boot pins. D3 also has a pull-up on the D1 mini that feeds the label through its RESET pad, so the label never gets fully switched off (you can measure 1.7 to 2.5 V on it), never gets a clean power-on, and every read returns `00`. A label on 3V3 while the D1 mini boots can also stop the D1 mini from starting at all.
+- **The tag's VCC must come from a switch the flasher controls**, not straight from the D1 mini's 3V3 pin and not from a GPIO pin. Here a GPIO (D2) drives an NPN transistor, which turns on a PNP transistor between 3V3 and the tag.
+- **Do not use D3 (GPIO0) or D8 (GPIO15).** They are the ESP8266's boot pins. D3 also has a pull-up on the D1 mini that feeds the tag through its RESET pad, so the tag never gets fully switched off (you can measure 1.7 to 2.5 V on it), never gets a clean power-on, and every read returns `00`. A tag on 3V3 while the D1 mini boots can also stop the D1 mini from starting at all.
 
 ## Wiring
 
-| D1 mini | GPIO | Signal | Label test pad |
+| D1 mini | GPIO | Signal | Tag test pad |
 |---|---|---|---|
 | D7 | 13 | MOSI | 2 |
 | D1 | 5 | SS | 3 |
@@ -41,25 +41,25 @@ The power switch:
 - R3 (10 kΩ) between the BC557B's base and its emitter. The emitter goes to 3V3.
 - Collector of the BC557B → pad 1 (VCC).
 
-D2 high switches the label on. R3 holds the PNP off while D2 is low.
+D2 high switches the tag on. R3 holds the PNP off while D2 is low.
 
 The legs, seen from the flat side with the legs pointing down, left to right: 2N3904 is E B C, BC557B is C B E. The middle leg is always B.
 
-![Wiring of the D1 mini, the power switch and the label's test pads](https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/flasher-wiring.png)
+![Wiring of the D1 mini, the power switch and the tag's test pads](https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/flasher-wiring.png)
 
 The same circuit laid out on a small perfboard:
 
 ![The flasher on perfboard, seen from the component side](https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/flasher-perfboard.svg)
 
-Keep the signal wires short, about 10 cm or less, and avoid loose breadboard jumpers: one bad contact on RESET is enough to make the label never answer. Before you plug in USB, check with the continuity tester that 3V3 and GND are not shorted and that pad 1 does not beep against GND.
+Keep the signal wires short, about 10 cm or less, and avoid loose breadboard jumpers: one bad contact on RESET is enough to make the tag never answer. Before you plug in USB, check with the continuity tester that 3V3 and GND are not shorted and that pad 1 does not beep against GND.
 
 ### The test pads
 
-Behind the batteries on the 2.9" label (ST-GM29XX2), seen with the label face down. From the right: the top row is pads 1, 2, 3 and 4, the middle row has four small round dots and then pads 5 and 6, the bottom row is pads 7, 8, 9 and 10. Pad 1 is the large pad above the dots, pad 7 the one below them. Pads 9 and 10 are not used. Pad 4 is only for debugging (the label's serial log) and is not needed for flashing.
+Behind the batteries on the 2.9" tag (ST-GM29XX2), seen with the tag face down. From the right: the top row is pads 1, 2, 3 and 4, the middle row has four small round dots and then pads 5 and 6, the bottom row is pads 7, 8, 9 and 10. Pad 1 is the large pad above the dots, pad 7 the one below them. Pads 9 and 10 are not used. Pad 4 is only for debugging (the tag's serial log) and is not needed for flashing.
 
-![The test pads of the 2.9-inch label, numbered](https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/pads-29.jpg)
+![The test pads of the 2.9-inch tag, numbered](https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/pads-29.jpg)
 
-The 1.54" label (ST-GM16XX2) has its pads behind the coin cell and is flashed in the same jig. Its pads have the same numbers.
+The 1.54" tag (ST-GM16XX2) has its pads behind the coin cell and is flashed in the same jig. Its pads have the same numbers.
 
 ## Building and uploading ZBS_Flasher
 
@@ -85,21 +85,21 @@ If the computer shows no serial port for the D1 mini, install the driver for its
 
 ## Checking that it works
 
-1. Open [Flash tag](https://mathiasbk.github.io/openESL/#tag) in Chrome, Edge or Firefox 151+, pick a model, go to **Connect flasher** and pick the D1 mini's port. The page should show **ZBS_Flasher** and a version number. This does not need a label.
-2. Put a label (battery out) in the jig and press **Flash tag**. Follow [Flashing labels](Flashing-labels).
+1. Open [Flash tag](https://mathiasbk.github.io/openESL/#tag) in Chrome, Edge or Firefox 151+, pick a model, go to **Connect flasher** and pick the D1 mini's port. The page should show **ZBS_Flasher** and a version number. This does not need a tag.
+2. Put a tag (battery out) in the jig and press **Flash tag**. Follow [Flashing tags](Flashing-tags).
 
 What the messages mean:
 
 | Message | What to check |
 |---|---|
 | *the port does not answer the ZBS_Flasher protocol* | Wrong port (another D1 mini, for example the debug board), ZBS_Flasher not uploaded, or another program (such as `tools/flash-tui` or a serial monitor) has the port open. |
-| *no contact with the tag* | The label does not answer. Check that it sits right on the pogo pins and that the battery is out. Then check the wiring and the pins in `platformio.ini`. Measure pad 1 to pad 7 with the label switched off: anything well above 0 V means a signal line is feeding the label, so it never gets a clean power-on. |
-| *two reads of the … differ: bad contact?* | A pogo pin with poor contact. Reseat the label and try again. |
-| Reads that are all `00` | The label is not in debug mode: usually back-powering (see above) or RESET on the wrong pin. |
-| Reads that are all `FF` | Often a half-powered label, not a real answer. |
+| *no contact with the tag* | The tag does not answer. Check that it sits right on the pogo pins and that the battery is out. Then check the wiring and the pins in `platformio.ini`. Measure pad 1 to pad 7 with the tag switched off: anything well above 0 V means a signal line is feeding the tag, so it never gets a clean power-on. |
+| *two reads of the … differ: bad contact?* | A pogo pin with poor contact. Reseat the tag and try again. |
+| Reads that are all `00` | The tag is not in debug mode: usually back-powering (see above) or RESET on the wrong pin. |
+| Reads that are all `FF` | Often a half-powered tag, not a real answer. |
 
 ## Other boards
 
 ZBS_Flasher also runs on an ESP32 or an Arduino Nano. On an ESP32 the boot-pin problems above do not exist, but you still need a switched VCC. OpenESL is tested with the D1 mini wired as on this page. If you build something else, [tell us](https://github.com/mathiasbk/openESL/issues).
 
-Next: [Flashing labels](Flashing-labels).
+Next: [Flashing tags](Flashing-tags).

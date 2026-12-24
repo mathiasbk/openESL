@@ -109,8 +109,8 @@ def validate(ms):
         if not ble and (not re.fullmatch(r"[a-z0-9-]+", m["panel"]) or
                         not os.path.exists(os.path.join(ROOT, "tag", "src", "panels", m["panel"] + ".h"))):
             errors.append("%s: panel %s has no header tag/src/panels/%s.h" % (where, m["panel"], m["panel"]))
-        if "wiki" in m and not os.path.exists(os.path.join(ROOT, "wiki", "labels", "models", m["wiki"] + ".md")):
-            errors.append("%s: wiki page %s is not in wiki/labels/models/" % (where, m["wiki"]))
+        if "wiki" in m and not os.path.exists(os.path.join(ROOT, "wiki", "tags", "models", m["wiki"] + ".md")):
+            errors.append("%s: wiki page %s is not in wiki/tags/models/" % (where, m["wiki"]))
         if "photo" in m and not os.path.exists(os.path.join(ROOT, "web", m["photo"].get("file", ""))):
             errors.append("%s: photo %s is not in web/" % (where, m["photo"].get("file")))
         if not ble and m["chip"] == "zbs243" and m["height"] > 248:

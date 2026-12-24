@@ -31,4 +31,4 @@ To move the AP to another WiFi network, do it over USB or on the setup form: cha
 
 The AP is `openesl-xxxx.local` (mDNS), with the same four digits as its setup network `openesl-XXXX`, so two APs on one network get their own names. An AP that already had its WiFi set up with 0.6.0 or older keeps `openesl.local`. Two of those on one network share the name until you rename one: `esl_client.py --serial /dev/ttyACM0 wifi --hostname openesl-s3`. Or look up its IP address in your router. The examples in this wiki use `openesl.local`: put your AP's name in. The address on its own (`http://openesl-xxxx.local/`) opens the dashboard. To change the name: `esl_client.py wifi --hostname NAME`.
 
-Next: [Flashing labels](Flashing-labels), or [AP settings](Access-point-settings).
+Next: [Flashing tags](Flashing-tags), or [AP settings](Access-point-settings).

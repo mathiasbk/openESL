@@ -1,6 +1,6 @@
 # Price lists from CSV
 
-[esl-client](esl-client) sends a whole price list from a CSV file. Unchanged labels cost nothing, so you can run it as often as you like.
+[esl-client](esl-client) sends a whole price list from a CSV file. Unchanged tags cost nothing, so you can run it as often as you like.
 
 ```sh
 python3 esl_client.py sync prices.csv
@@ -22,7 +22,7 @@ mac,layout,name,price,unit
 
 ## Item numbers instead of MACs
 
-Your till or ERP knows item numbers, not label MACs. Keep a second file that says which label shows which item:
+Your till or ERP knows item numbers, not tag MACs. Keep a second file that says which tag shows which item:
 
 ```csv
 mac,item
@@ -34,7 +34,7 @@ mac,item
 python3 esl_client.py sync prices.csv --tags tags.csv
 ```
 
-The price file then has an `item` column instead of `mac`. One item can be on several labels. `tags.csv` changes only when labels are put up or moved.
+The price file then has an `item` column instead of `mac`. One item can be on several tags. `tags.csv` changes only when tags are put up or moved.
 
 ## Checks
 

@@ -52,9 +52,22 @@ bool esl_gicisky_pack_logical_2bpp(const uint8_t *logical, size_t len, uint8_t *
     return true;
 }
 
+bool esl_gicisky_cmd_allowed(const uint8_t *data, size_t len)
+{
+    if (!data || !len)
+        return false;
+    switch (data[0]) {
+    case 0x01: return len == 1;
+    case 0x02: return len == 8;
+    case 0x03: return len == 1;
+    case ESL_GICISKY_OP_LED: return len == ESL_GICISKY_LED_LEN;
+    default: return false; /* 0x19 (new address) and 0x20 (reboot) above all */
+    }
+}
+
 static bool cmd(const esl_gicisky_io_t *io, const uint8_t *data, size_t len)
 {
-    return io->write(io->ctx, ESL_GICISKY_CMD, data, len);
+    return esl_gicisky_cmd_allowed(data, len) && io->write(io->ctx, ESL_GICISKY_CMD, data, len);
 }
 
 static bool ack(const esl_gicisky_io_t *io, const uint8_t *prefix, size_t len)
@@ -101,5 +114,32 @@ esl_gicisky_res_t esl_gicisky_send(const esl_gicisky_io_t *io, const uint8_t *fb
                 return ESL_GICISKY_AWAY;
         }
     }
+    return ESL_GICISKY_SENT;
+}
+
+void esl_gicisky_led_frame(uint8_t colour, uint16_t interval_ms, uint32_t duration_s,
+                           uint8_t out[ESL_GICISKY_LED_LEN])
+{
+    out[0] = ESL_GICISKY_OP_LED;
+    out[1] = (colour & ESL_GICISKY_LED_RED) ? 0xffu : 0x00u;
+    out[2] = (colour & ESL_GICISKY_LED_GREEN) ? 0xffu : 0x00u;
+    out[3] = (colour & ESL_GICISKY_LED_BLUE) ? 0xffu : 0x00u;
+    out[4] = (uint8_t)(interval_ms & 0xffu);
+    out[5] = (uint8_t)(interval_ms >> 8);
+    out[6] = (uint8_t)(duration_s & 0xffu);
+    out[7] = (uint8_t)((duration_s >> 8) & 0xffu);
+    out[8] = (uint8_t)((duration_s >> 16) & 0xffu);
+    out[9] = (uint8_t)((duration_s >> 24) & 0xffu);
+}
+
+esl_gicisky_res_t esl_gicisky_led(const esl_gicisky_io_t *io, uint8_t colour, uint16_t interval_ms,
+                                  uint32_t duration_s)
+{
+    if (!io || !io->write || !io->wait)
+        return ESL_GICISKY_AWAY;
+    uint8_t f[ESL_GICISKY_LED_LEN];
+    esl_gicisky_led_frame(colour, interval_ms, duration_s, f);
+    if (!cmd(io, f, sizeof f) || !ack(io, f, sizeof f))
+        return ESL_GICISKY_AWAY;
     return ESL_GICISKY_SENT;
 }

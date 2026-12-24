@@ -325,6 +325,8 @@ static int ap_config(const esl_api_t *api, const char *method, const char *body,
                 }
                 if (n >= 0 || z >= 0)
                     api->clock->set(api->clock->ctx, n >= 0 ? ntp : NULL, z >= 0 ? tz : NULL);
+                if (z >= 0 && api->sched) /* recurring entries keep their local time (#464) */
+                    esl_sched_retime(api->sched, now_ms);
                 if (lg >= 0)
                     api->clock->set_lang(api->clock->ctx, lang < 0 ? "" : esl_lang_name((uint8_t)lang)); /* null: not chosen */
                 if (ai >= 0 && new_id != api->store->ap_id) {

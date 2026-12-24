@@ -203,11 +203,20 @@ static int forget_radio(void *ctx, uint64_t id)
 static bool apid_set_id(void *ctx, uint32_t id, uint32_t prev) { (void)ctx; (void)id; (void)prev; return true; }
 static void apid_set_adopt(void *ctx, bool all, uint32_t id) { (void)ctx; (void)all; (void)id; }
 
+static int led_queue(uint64_t mac, uint8_t model, const esl_push_led_t *led)
+{
+    (void)mac;
+    (void)model;
+    (void)led;
+    return ESL_API_LED_QUEUED;
+}
+
 int main(void)
 {
     static char resp[ESL_API_RESP_SIZE(CAP)];
     static char body[ESL_API_MAX_BODY + 64];
-    esl_api_t api = {&st, "s3cret", "0.1.0", &layouts, "poweron", &wifi_ops, &sched, &notify, NULL, &tagfw, NULL, NULL, NULL, NULL, &clock_cfg, true, NULL, NULL, 0, NULL, NULL, &remote, NULL};
+    esl_api_t api = {&st, "s3cret", "0.1.0", &layouts, "poweron", &wifi_ops, &sched, &notify, NULL, &tagfw, NULL, NULL, NULL, NULL, &clock_cfg, true, NULL, NULL, 0, NULL, NULL, &remote, NULL, NULL, NULL, NULL};
+    api.led = led_queue; /* POST /api/tags/{mac}/led, as on an AP with Bluetooth */
     static esl_api_changes_t changes = {.boot = 0x5eed0001};
     api.changes = &changes; /* GET /api/tags?since= */
     static esl_jobs_t jobs; /* a job per batch (#421): the batch examples make jobs 1, 2, ... */

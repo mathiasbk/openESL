@@ -1,6 +1,6 @@
-# Web page: label designer and flasher
+# Web page: tag designer and flasher
 
-A static page for GitHub Pages (or any web server): an overview, the label designer, a tag flasher, an AP flasher, the AP dashboard, a short setup page and the API documentation. It needs no server of its own.
+A static page for GitHub Pages (or any web server): an overview, the tag designer, a tag flasher, an AP flasher, the AP dashboard, a short setup page and the API documentation. It needs no server of its own.
 
 - **Build and test:** `python web/build.py` and `node --test web/test/*.test.mjs` (below; needs Emscripten 3.1.74 and Node).
 - **Start in the code:** `js/main.js` sets up the tabs; each tab has its own module, listed under its section below.
@@ -18,12 +18,14 @@ node --test web/test/*.test.mjs
 cd web/dist && python -m http.server    # http://localhost:8000
 ```
 
-Some modules are ports of Python tools. Keep them in step with the originals:
+Some modules are ports of Python tools. Keep them in step with the originals. Both sides run
+the same test vectors ([shared/test-vectors/](../shared/test-vectors/README.md)), so a change on
+one side only fails a test: change the vector and both sides together.
 
-| Port | Original | Test |
-|---|---|---|
-| `js/zbs.js`, `js/tagflash.js` | `tools/flash-tui/zbs_proto.py`, `workflow.py` | `test/tagflash.test.mjs`, against a simulated ZBS_Flasher (`test/fake_flasher.mjs`, a port of `fake_flasher.py`) |
-| `js/apserial.js` | `SerialClient` in `tools/esl-client/esl_client.py` | `test/apserial.test.mjs`, against a fake AP with log lines in the stream |
+| Port | Original | Test | Shared vectors |
+|---|---|---|---|
+| `js/zbs.js`, `js/tagflash.js` | `tools/flash-tui/zbs_proto.py`, `workflow.py` | `test/tagflash.test.mjs`, against a simulated ZBS_Flasher (`test/fake_flasher.mjs`, a port of `fake_flasher.py`) | `zbs-flasher.json`: `test/tagflash_vectors.test.mjs` and `tools/flash-tui/tests/test_vectors.py` |
+| `js/apserial.js` | `SerialClient` in `tools/esl-client/esl_client.py` | `test/apserial.test.mjs`, against a fake AP with log lines in the stream | `ap-serial.json`: `test/apserial_vectors.test.mjs` and `SerialVectorTest` in `tools/esl-client/test_esl_client.py` |
 
 ## The tabs
 
@@ -53,7 +55,7 @@ Draws and edits layout files ([docs/protocol.md](../docs/protocol.md) part 3) fo
 - `js/layoutinfo.js`: which layouts the AP has and how many tags show each. It asks each tag for its layout, since `GET /api/tags` leaves it out.
 - `js/tplpicker.js` and `js/catalog.js`: the template library dialog, and what the picker and the build check share.
 - `js/handoff.js` and `js/apreceive.js`: sending a layout to the AP's own page over WiFi.
-- `templates.mjs`: checks the template catalog and writes it to `dist/templates/` during the build. The format: `wiki/labels/Label-templates.md`.
+- `templates.mjs`: checks the template catalog and writes it to `dist/templates/` during the build. The format: `wiki/tags/Tag-templates.md`.
 
 **Left column: the layouts**
 
@@ -87,7 +89,7 @@ A dialog that first asks how the AP is connected:
 
 **File menu**
 
-Saves the layout file for `PUT /api/layouts/{model}` and a label design (`esl-label`) for `tag/tools/label_design.py`, opens a file, shows the file as JSON, or puts the example back.
+Saves the layout file for `PUT /api/layouts/{model}` and a tag design (`esl-label`) for `tag/tools/label_design.py`, opens a file, shows the file as JSON, or puts the example back.
 
 **On a narrow screen** (under 1000 px)
 
@@ -103,8 +105,8 @@ A guide in steps like Flash AP (`js/tagwizard.js`, styles in `css/apwizard.css`)
 4. **Done:** a summary with the backups to export.
 
 - The order is MAC, backup before erase, MAC to the info page, write, verify. The info page is never erased.
-- A tag with no MAC left (an earlier build wiped 0xFC06) gets a field, shown only then, for the barcode on its label or its MAC, and is flashed again with it.
-- Backups are kept in the browser (IndexedDB, kept between visits until the site's data is cleared) with the barcode printed on the tag's label. It is filled in from the stock flash 0xFC06–0xFC0B as 12 hex digits (see `tools/flash-tui`) and can be changed by hand.
+- A tag with no MAC left (an earlier build wiped 0xFC06) gets a field, shown only then, for the barcode on its sticker or its MAC, and is flashed again with it.
+- Backups are kept in the browser (IndexedDB, kept between visits until the site's data is cleared) with the barcode printed on the tag. It is filled in from the stock flash 0xFC06–0xFC0B as 12 hex digits (see `tools/flash-tui`) and can be changed by hand.
 - Backups can be exported as a ZIP (all images plus `backups.csv`) or as the CSV list alone.
 
 ### Flash AP

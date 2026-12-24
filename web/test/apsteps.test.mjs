@@ -30,7 +30,7 @@ test("a card for every board, with its title and chips", () => {
 test("each card says how many tags, what it takes and whether it has the designer, and which one to start with", () => {
   const c = cards({ ...info, ap_boards: info.ap_boards.map((b, i) => i === 0 ? { ...b, recommended: true, tags: 500 } : i === 2 ? { ...b, tags: 1000, designer: true } : b) });
   assert.equal(c[0].line, "Up to about 500 tags · one board");
-  assert.equal(c[2].line, "Up to about 1000 tags · two boards and four wires · dashboard with the label designer");
+  assert.equal(c[2].line, "Up to about 1000 tags · two boards and four wires · dashboard with the tag designer");
   assert.equal(c[3].line, "two boards, no wire");
   assert.deepEqual(c.map((x) => x.recommended), [true, false, false, false, false]);
   assert.equal(summary({ display: true }), "one board");
@@ -142,4 +142,20 @@ test("the Linux AP: a card only when the page has its USB radio, flashing the C6
   assert.deepEqual(plan(c.board, rs[1]).connect, [{ kind: "linux" }, { kind: "join" }]);
   // the S3 on a cable never gets the USB radio
   assert.deepEqual(radiosFor(info.ap_boards[2], withLinux).map((r) => r.key), ["uart-c6", "uart-c6-lcd"]);
+});
+
+test("the Bluetooth AP has a card of its own after the boards, flashed like one board", () => {
+  const ble = { id: "c6-supermini-ble", board: "c6-supermini", ble: true, chip_family: "ESP32-C6", target: "esp32c6", status: "experimental", manifest: "ap-ble-manifest.json", radio: "native" };
+  const c = cards({ ...info, ble_aps: [ble] });
+  assert.equal(c.length, info.ap_boards.length + 1);
+  const last = c[c.length - 1];
+  assert.equal(last.title, "C6 for Bluetooth tags");
+  assert.deepEqual(last.chips, ["C6", "Bluetooth"]);
+  assert.equal(last.pic, "single");
+  assert.equal(last.line, "one board, Bluetooth tags only");
+  assert.ok(last.ready);
+  assert.notEqual(last.board.id, c[0].board.id);
+  const p = plan(ble, null);
+  assert.deepEqual(p.flash, [{ kind: "flash", role: "ap", chip: "ESP32-C6", manifest: "ap-ble-manifest.json", title: "ESP32-C6", usbPort: false }]);
+  assert.deepEqual(p.connect, [{ kind: "wifi" }]);
 });
