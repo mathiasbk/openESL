@@ -16,9 +16,15 @@ radio. Nothing is bumped by hand; a file a part is built from changes its versio
 The tag firmware is one part per model ("tag-29", "tag-154", ...): a model keeps its version
 until a file in its own build changes, so adding a model, or changing the panel header of one,
 gives the other models nothing new to download. What the model's entry in shared/models.json
-puts into the firmware (MODEL_FIELDS) counts as one of its files, as does the generator; the
-generated model_gen.h and models_gen.h do not, since they change for every model when one is
-added. The part "tag" is all tag firmware together (the release notes).
+puts into the firmware (MODEL_FIELDS) counts as one of its files, and so does the model's own
+block of the generated tag/src/model_gen.h (what the generator writes for it); the rest of
+model_gen.h and models_gen.h do not, since they change for every model when one is added
+(safe while the tag code takes only its own block's MODEL_ESL_* from models_gen.h: should it use
+ESL_MODEL_LIST or ESL_MODEL_COUNT, models_gen.h has to count per model again). The
+generator itself, tools/gen_models.py, is not a tag file: what it writes is in those headers,
+so a change to its checks or to its other outputs gives no tag new firmware. The part "tag" is
+all tag firmware together (the release notes). The test vectors in shared/test-vectors are
+read only by tests, never built into firmware, so they count for no part.
 
 Which files a part is built from is in parts() below. A file listed by mistake only gives a
 part a new version it did not need; a file missing from it would give changed firmware the
@@ -42,6 +48,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOT_DOCS = ":(exclude,glob)**/*.md"
+# read only by tests (ap/test, tools/flash-tui, tools/esl-client), never built into firmware
+NOT_VECTORS = ":(exclude)shared/test-vectors"
 
 
 def webui_files():
@@ -68,13 +76,14 @@ def parts():
     ps = {
         # tag/tools/build.py holds the SDCC version and the build flags; tag/fonts/src is only
         # the source of the generated tag/fonts/font_*.c
-        "tag": ["shared", "tag/src", "tag/boot", "tag/fonts/*.c", "tag/tools/build.py", "tools/gen_models.py", NOT_DOCS],
+        "tag": ["shared", "tag/src", "tag/boot", "tag/fonts/*.c", "tag/tools/build.py", NOT_DOCS, NOT_VECTORS],
         # ap/dependencies.lock holds the ESP-IDF version; the AP serves tabs of the web page
         # (index.html, the scripts and stylesheets in ap/main/webui.py, and the example layout
         # files and the renderer, web/wasm/web_api.c, for the Design tab) and draws its status
         # screen with the tag's small font and headers (ap/components/esl_core/CMakeLists.txt)
         "ap": ["shared", "ap", ":(exclude)ap/test", "tag/src", "tag/fonts/*.c", "web/index.html",
-               "tag/designs/layouts", "web/wasm/web_api.c", "web/build.py", "tools/gen_models.py", NOT_DOCS] + webui_files(),
+               "tag/designs/layouts", "web/wasm/web_api.c", "web/build.py", "tools/gen_models.py", NOT_DOCS,
+               NOT_VECTORS] + webui_files(),
     }
     for m in models():
         if m["radio"] == "ble":
@@ -85,7 +94,7 @@ def parts():
             "shared", ":(exclude)shared/models_gen.h", ":(exclude)shared/models.json",
             ":(glob)tag/src/*.c", ":(glob)tag/src/*.h", ":(exclude)tag/src/model_gen.h",
             "tag/src/hal", "tag/src/panels/%s.h" % m["panel"],
-            "tag/boot", "tag/fonts/*.c", "tag/tools/build.py", "tools/gen_models.py", NOT_DOCS]
+            "tag/boot", "tag/fonts/*.c", "tag/tools/build.py", NOT_DOCS, NOT_VECTORS]
     return ps
 
 
@@ -141,6 +150,22 @@ def model_entry(build, at=None):
     return None
 
 
+def model_block(build, at=None):
+    """The model's own block of tag/src/model_gen.h ("#if MODEL == <build>" up to the next
+    #elif, #else or #endif) at a commit, or in the working tree; None if it has none"""
+    if at:
+        r = git("show", "%s:tag/src/model_gen.h" % at)
+        text = r.stdout if r.returncode == 0 else ""
+    else:
+        try:
+            with open(os.path.join(ROOT, "tag", "src", "model_gen.h"), encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            text = ""
+    m = re.search(r"^#(?:el)?if MODEL == %s\n(.*?)^#(?:elif|else|endif)" % re.escape(build), text, re.S | re.M)
+    return m.group(1) if m else None
+
+
 def version(part, paths=None, current=None, at=None):
     """The part's version in the working tree, or in the commit at (a branch, a tag, a sha)"""
     paths = paths or parts()[part]
@@ -161,7 +186,8 @@ def version(part, paths=None, current=None, at=None):
             continue
         if not unchanged_since(tag, paths, at):
             break
-        if build and model_entry(build, tag) != model_entry(build, at):
+        if build and (model_entry(build, tag) != model_entry(build, at) or
+                      model_block(build, tag) != model_block(build, at)):
             break
         found = tag[1:]
     return found
