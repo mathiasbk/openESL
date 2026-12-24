@@ -15,7 +15,7 @@ What OpenESL wants to get better at, roughly in order. Nothing here has a date: 
 - **Bluetooth tags, the next steps.** The [Gicisky/PICKSMART 2.9" BWRY](Gicisky-2.9-BWRY) works with a separate BLE AP build on an ESP32-C6, in black, white, red and yellow from layouts and the designer ([#476](https://github.com/mathiasbk/openESL/pull/476)), experimental in 1.0.0. Since 1.0.1 the BLE AP is a release file and a card in the Flash AP tab, an ESP32-S3 AP serves these tags next to its 802.15.4 tags, and the tag's LED can be flashed from the dashboard or Home Assistant. Still to do are adding a tag from the web page, its battery reading, and more Bluetooth tags.
 
   <p align="center"><img src="https://raw.githubusercontent.com/mathiasbk/openESL/master/docs/images/tag-ble-29-bwry.jpg" alt="A 2.9-inch Bluetooth tag showing an OpenESL test screen in black, white, red and yellow" width="420"></p>
-- **Tags without flashing, tried on more tags:** the AP can already answer SoluM tags on their original firmware (experimental, [Tags without flashing](Tags-without-flashing)); a 2.9" on its original firmware has shown a layout from a C6 AP. Still to do are a picture from the AP firmware on a 1.54", the option in the ready-made firmware on the Flash AP tab, and the S3 + C6 and Linux APs.
+- **Tags without flashing, tried on more tags:** the AP can already answer SoluM tags on their original firmware (experimental, [Tags without flashing](Tags-without-flashing)); a 2.9" on its original firmware has shown a layout from a C6 AP. Still to do are a picture from the AP firmware on a 1.54", the option in the ready-made firmware on the Flash AP tab, and the S3 with wireless C6 radios.
 
 ## Later
 
@@ -28,7 +28,7 @@ What OpenESL wants to get better at, roughly in order. Nothing here has a date: 
 - **Tags with other chips**, which also means flashing with an ordinary debug probe instead of the jig:
   - SoluM M3 "Newton" (SiLabs EFR32), also sold in black/white/red/yellow and with a button,
   - Hanshow Nebular (nRF52).
-- **Buttons, LED and NFC** on the tags that have them, passed on to webhooks and Home Assistant.
+- **Buttons and NFC** on the tags that have them, passed on to webhooks and Home Assistant.
 
 ## Done recently
 
