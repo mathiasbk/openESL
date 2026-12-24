@@ -15,7 +15,7 @@ Go straight to the newest release: you do not have to install the ones in betwee
 
 1. Backup, then the AP to 1.0.1 over the air, then **a new backup** (only a backup made on 0.11.0 or newer holds the AP's id). It keeps `openesl.local`.
 2. An S3 with a C6 over WiFi: flash that C6 to 1.0.1 together with the S3. The C6 radio of an S3 on a cable keeps working. Flash it once more from the Flash AP tab if you want to update it over the cable from now on (0.8.2), or if it is the one with the 0.96" screen and its colours are wrong.
-3. The tags to the tag firmware of the 1.0.1 release (never 0.9.0), one of each model first.
+3. The tags to the tag firmware of the 1.0.1 release (it is tag firmware 1.0.0; never 0.9.0), one of each model first.
 4. Use the new layout elements (icons, lines, QR codes, rounded boxes) and pictures only when you will not go back to 0.5.x: a 0.5.x AP refuses such layout files. Change the radio channel only once every tag runs 0.9.2 or newer. Use font files, turned text, more than 6 fields and several radios over WiFi only once the AP will stay on 0.10.0. Use ellipses, circles, triangles, polygons and the new data sources only once the AP will stay on 0.11.0.
 
 ## From 1.0.0 to 1.0.1

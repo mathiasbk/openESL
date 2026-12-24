@@ -18,7 +18,9 @@ until a file in its own build changes, so adding a model, or changing the panel 
 gives the other models nothing new to download. What the model's entry in shared/models.json
 puts into the firmware (MODEL_FIELDS) counts as one of its files, and so does the model's own
 block of the generated tag/src/model_gen.h (what the generator writes for it); the rest of
-model_gen.h and models_gen.h do not, since they change for every model when one is added. The
+model_gen.h and models_gen.h do not, since they change for every model when one is added
+(safe while the tag code takes only its own block's MODEL_ESL_* from models_gen.h: should it use
+ESL_MODEL_LIST or ESL_MODEL_COUNT, models_gen.h has to count per model again). The
 generator itself, tools/gen_models.py, is not a tag file: what it writes is in those headers,
 so a change to its checks or to its other outputs gives no tag new firmware. The part "tag" is
 all tag firmware together (the release notes). The test vectors in shared/test-vectors are
